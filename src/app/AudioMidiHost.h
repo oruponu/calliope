@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/PlayheadDeviceCallback.h"
 #include "audio/Metronome.h"
 #include "device/MidiDeviceOutput.h"
 #include "device/MidiInputReconnector.h"
@@ -7,6 +8,7 @@
 #include "device/RecordingInput.h"
 #include "device/UserDisabledMidiInputs.h"
 #include "engine/PlaybackEngine.h"
+#include "engine/playhead/TransportPlayHead.h"
 #include "engine/recording/RecordingInbox.h"
 #include "plugin/PluginStateChangeWatcher.h"
 #include "plugin/VstPluginHost.h"
@@ -50,6 +52,8 @@ private:
     PluginStateChangeWatcher pluginStateWatcher;
     juce::AudioProcessorGraph audioGraph;
     juce::AudioProcessorPlayer audioPlayer;
+    TransportPlayHead transportPlayHead{playbackEngine.getPlayheadFeed()};
+    PlayheadDeviceCallback deviceCallback{audioPlayer, transportPlayHead};
     Metronome metronome;
     VstPluginHost pluginHost{pluginStateWatcher};
     MidiThru midiThru{{&midiOutput, &pluginHost}};

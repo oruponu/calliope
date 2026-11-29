@@ -12,6 +12,8 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/playback/PlaybackSnapshot.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/playhead/PlayheadFeed.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/playhead/PlayheadPosition.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/playhead/ToPositionInfo.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/playhead/TransportPlayHead.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/recording/InputQuantize.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/recording/RecordingInbox.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/recording/TakeBuilder.cpp
@@ -98,6 +100,8 @@ target_sources(CalliopeTests PRIVATE
     engine/playhead/PlayheadPositionTests.cpp
     engine/playhead/SeqLockTests.cpp
     engine/playhead/SingleReaderHandoffTests.cpp
+    engine/playhead/ToPositionInfoTests.cpp
+    engine/playhead/TransportPlayHeadTests.cpp
     engine/recording/InputQuantizeTests.cpp
     engine/recording/RecordingInboxTests.cpp
     engine/recording/TakeBuilderTests.cpp

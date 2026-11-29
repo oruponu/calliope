@@ -6,6 +6,7 @@
 #include "engine/playback/PlaybackListener.h"
 #include "engine/playback/PlaybackProcessor.h"
 #include "engine/playback/PlaybackSnapshot.h"
+#include "engine/playhead/PlayheadFeed.h"
 #include "engine/recording/RecordingInbox.h"
 #include "engine/recording/RecordingLayer.h"
 #include "engine/transport/LoopRange.h"
@@ -76,11 +77,22 @@ public:
     // Mixed into every snapshot built after this call. Message thread.
     void setRecordingLayer(const RecordingLayer* layer);
 
+    // What the plugins in the audio graph see as the transport. Published to by the message and timer threads.
+    PlayheadFeed& getPlayheadFeed();
+
+    // Message thread. The timer publishes it from its next callback.
+    void setRecordingActive(bool active);
+
     // Called on the message thread.
     std::function<void()> onStopped;
 
 private:
     LoopRange currentLoop() const;
+    // Message thread, while playback is stopped.
+    void publishStopped();
+    // Timer thread, or the message thread while the timer is stopped.
+    void publishCountingIn(int startTick);
+    void publishPlaying(double timeMs, double tick, double ticksPerMs);
 
     const RecordingLayer* recordingLayer = nullptr;
 
@@ -119,6 +131,13 @@ private:
     double countInTicksPerMs = 0.0;
     int countInSentTick = 0;
     double pausedAtMs = 0.0;
+
+    PlayheadFeed playheadFeed;
+    std::atomic<bool> recordingActive{false};
+    // Where the current pass of playback began, for the published clock. Used by the timer thread only, except on
+    // the message thread while the timer is stopped.
+    int passStartTick = 0;
+    bool passStartedByLoop = false;
 
     // These three are used by the timer thread only, except that needsFullChase and sentState are reset on the message
     // thread while the timer is stopped.
