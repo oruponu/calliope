@@ -41,6 +41,7 @@ struct AppCommands
         saveFileAs,
         importMidi,
         exportMidi,
+        exportAudio,
         toggleMetronome,
         toggleRecord,
         quantizeNotes,

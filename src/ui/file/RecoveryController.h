@@ -4,6 +4,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
 
+class AudioExportController;
 class FileOperations;
 class PlaybackEngine;
 class Recorder;
@@ -11,8 +12,8 @@ class Recorder;
 class RecoveryController
 {
 public:
-    RecoveryController(Document& document, const PlaybackEngine& playbackEngine, const Recorder& recorder,
-                       FileOperations& fileOperations);
+    RecoveryController(Document& documentRef, const PlaybackEngine& playbackEngineRef, const Recorder& recorderRef,
+                       FileOperations& fileOperationsRef, const AudioExportController& audioExportRef);
 
     // Asks whether to recover the previous session's unsaved changes if there are any, then starts auto-saving.
     void offer();
@@ -28,6 +29,7 @@ private:
     const PlaybackEngine& playbackEngine;
     const Recorder& recorder;
     FileOperations& fileOperations;
+    const AudioExportController& audioExport;
     AutoSaver autoSaver;
     juce::ScopedMessageBox alertBox;
     std::unique_ptr<juce::AlertWindow> recoveryWindow;

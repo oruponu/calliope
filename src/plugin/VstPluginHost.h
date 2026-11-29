@@ -39,6 +39,15 @@ public:
     std::optional<std::vector<std::byte>> getPluginState(TrackId trackId) const;
     const std::unordered_set<TrackId>& getFailedTracks() const { return failedIds; }
 
+    // Suspends the graph and switches every loaded plugin to offline processing, cleared of any sound. Message
+    // thread; playback must be stopped.
+    std::unordered_map<TrackId, juce::AudioProcessor*> beginOfflineRender();
+    // Switches the plugins back to real-time processing, drops the MIDI queued for them meanwhile, and resumes the
+    // graph.
+    void endOfflineRender();
+    double getSampleRate() const;
+    int getBlockSize() const;
+
     juce::AudioPluginFormatManager& getFormatManager() { return formatManager; }
 
     void onNoteOn(const PlaybackTrackContext& ctx, const MidiNote& note) override;

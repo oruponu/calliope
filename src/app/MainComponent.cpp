@@ -121,6 +121,7 @@ MainComponent::~MainComponent()
     // Windows destroys owned windows along with their owner, so these must go before the main window does.
     metronomeSettings.closeWindow();
     recovery.closeWindow();
+    audioExport.shutDown();
     editorController.closeAllEditors();
     document.removeChangeListener(this);
     juce::Desktop::getInstance().removeFocusChangeListener(this);
@@ -252,6 +253,9 @@ void MainComponent::getCommandInfo(juce::CommandID commandID, juce::ApplicationC
 
     switch (commandID)
     {
+    case AppCommands::exportAudio:
+        result.setActive(audioExport.canExport());
+        break;
     case AppCommands::undo:
         result.setActive(document.getHistory().canUndo());
         break;
@@ -319,6 +323,9 @@ bool MainComponent::perform(const InvocationInfo& info)
         return true;
     case AppCommands::exportMidi:
         fileOperations.exportMidi();
+        return true;
+    case AppCommands::exportAudio:
+        audioExport.showDialog();
         return true;
     case AppCommands::quitApp:
         juce::JUCEApplication::getInstance()->systemRequestedQuit();
