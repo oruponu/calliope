@@ -73,8 +73,17 @@ private:
     void tracksChanged() override;
     void sequenceReset() override;
     void syncWithSequence();
-    bool createInstance(TrackId trackId, const juce::PluginDescription& description, const juce::MemoryBlock* state);
-    void destroyInstance(TrackId trackId);
+    void withPlaybackPaused(const std::function<void()>& change);
+    // Creates the plugin and its MIDI source in the graph, out of the reach of playback. Slow.
+    std::optional<Instance> buildInstance(const juce::PluginDescription& description, const juce::MemoryBlock* state);
+    // Closes the editor of the instance on trackId and stops following its state, ahead of unlinking it.
+    void releaseInstance(TrackId trackId);
+    // Playback must be paused.
+    std::optional<Instance> unlinkInstance(TrackId trackId);
+    // Puts a built instance within the reach of playback. Playback must be paused, and trackId must have no instance.
+    void linkInstance(TrackId trackId, const Instance& instance);
+    void removeFromGraph(const Instance& instance);
+    juce::AudioProcessor* processorOf(const Instance& instance) const;
     juce::MidiMessageCollector* resolveCollector(const PlaybackTrackContext& ctx) const;
 
     juce::AudioPluginFormatManager formatManager;

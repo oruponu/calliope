@@ -97,23 +97,33 @@ std::optional<juce::PluginDescription> VstPluginHost::describePluginFile(const j
 
 bool VstPluginHost::attachPlugin(TrackId trackId, const juce::PluginDescription& description)
 {
-    std::optional<PlaybackEngine::ScopedPause> pause;
-    if (playbackEngine != nullptr)
-        pause.emplace(*playbackEngine);
-
-    if (!createInstance(trackId, description, nullptr))
+    const auto built = buildInstance(description, nullptr);
+    if (!built)
         return false;
+
+    releaseInstance(trackId);
+    std::optional<Instance> replaced;
+    withPlaybackPaused(
+        [&]
+        {
+            replaced = unlinkInstance(trackId);
+            linkInstance(trackId, *built);
+        });
+    if (auto* processor = processorOf(*built))
+        stateWatcher.watch(*processor);
+    if (replaced)
+        removeFromGraph(*replaced);
     failedIds.erase(trackId);
     return true;
 }
 
 void VstPluginHost::detachPlugin(TrackId trackId)
 {
-    std::optional<PlaybackEngine::ScopedPause> pause;
-    if (playbackEngine != nullptr)
-        pause.emplace(*playbackEngine);
-
-    destroyInstance(trackId);
+    releaseInstance(trackId);
+    std::optional<Instance> removed;
+    withPlaybackPaused([&] { removed = unlinkInstance(trackId); });
+    if (removed)
+        removeFromGraph(*removed);
     failedIds.erase(trackId);
 }
 
@@ -130,11 +140,7 @@ juce::AudioProcessor* VstPluginHost::getPluginProcessor(TrackId trackId) const
         return nullptr;
 
     auto it = instances.find(trackId);
-    if (it == instances.end())
-        return nullptr;
-
-    auto* node = graph->getNodeForId(it->second.pluginNode);
-    return node != nullptr ? node->getProcessor() : nullptr;
+    return it != instances.end() ? processorOf(it->second) : nullptr;
 }
 
 std::optional<std::vector<std::byte>> VstPluginHost::getPluginState(TrackId trackId) const
@@ -262,13 +268,20 @@ void VstPluginHost::tracksChanged()
 
 void VstPluginHost::sequenceReset()
 {
-    std::optional<PlaybackEngine::ScopedPause> pause;
-    if (playbackEngine != nullptr && !instances.empty())
-        pause.emplace(*playbackEngine);
-
     const auto trackIds = instances | std::views::keys | std::ranges::to<std::vector>();
     for (TrackId trackId : trackIds)
-        destroyInstance(trackId);
+        releaseInstance(trackId);
+    std::vector<Instance> removed;
+    if (!trackIds.empty())
+        withPlaybackPaused(
+            [&]
+            {
+                for (TrackId trackId : trackIds)
+                    if (auto instance = unlinkInstance(trackId))
+                        removed.push_back(*instance);
+            });
+    for (const auto& instance : removed)
+        removeFromGraph(instance);
 
     retiredStates.clear();
     failedIds.clear();
@@ -285,10 +298,6 @@ void VstPluginHost::syncWithSequence()
 
     const auto plan = planPluginSync(*sequence, liveIds, failedIds);
 
-    std::optional<PlaybackEngine::ScopedPause> pause;
-    if (playbackEngine != nullptr && !(plan.toRetire.empty() && plan.toDestroy.empty() && plan.toCreate.empty()))
-        pause.emplace(*playbackEngine);
-
     for (TrackId trackId : plan.toRetire)
     {
         if (auto* processor = getPluginProcessor(trackId))
@@ -297,16 +306,13 @@ void VstPluginHost::syncWithSequence()
             processor->getStateInformation(state);
             retiredStates.put(trackId, instances.at(trackId).owner, std::move(state));
         }
-        destroyInstance(trackId);
     }
-
-    for (TrackId trackId : plan.toDestroy)
-        destroyInstance(trackId);
 
     for (auto& [trackId, instance] : instances)
         if (const int index = sequence->indexOf(trackId); index >= 0)
             instance.owner = sequence->getTrack(index).getPluginAssignment();
 
+    std::vector<std::pair<TrackId, Instance>> built;
     for (TrackId trackId : plan.toCreate)
     {
         const auto assignment = sequence->getTrack(sequence->indexOf(trackId)).getPluginAssignment();
@@ -317,9 +323,10 @@ void VstPluginHost::syncWithSequence()
         if (!state && !assignment->state.empty())
             state = PluginAssignmentCodec::toMemoryBlock(assignment->state);
 
-        if (description && createInstance(trackId, *description, state ? &*state : nullptr))
+        if (auto instance = description ? buildInstance(*description, state ? &*state : nullptr) : std::nullopt)
         {
-            instances.at(trackId).owner = assignment;
+            instance->owner = assignment;
+            built.emplace_back(trackId, *instance);
             continue;
         }
 
@@ -328,28 +335,54 @@ void VstPluginHost::syncWithSequence()
             retiredStates.put(trackId, assignment, std::move(*retired));
     }
 
+    auto leaving = plan.toRetire;
+    leaving.insert(leaving.end(), plan.toDestroy.begin(), plan.toDestroy.end());
+    for (TrackId trackId : leaving)
+        releaseInstance(trackId);
+
+    std::vector<Instance> removed;
+    if (!(leaving.empty() && built.empty()))
+        withPlaybackPaused(
+            [&]
+            {
+                for (TrackId trackId : leaving)
+                    if (auto instance = unlinkInstance(trackId))
+                        removed.push_back(*instance);
+                for (const auto& [trackId, instance] : built)
+                    linkInstance(trackId, instance);
+            });
+    for (const auto& instance : built | std::views::values)
+        if (auto* processor = processorOf(instance))
+            stateWatcher.watch(*processor);
+    for (const auto& instance : removed)
+        removeFromGraph(instance);
+
     retiredStates.collectExpired();
 }
 
-bool VstPluginHost::createInstance(TrackId trackId, const juce::PluginDescription& description,
-                                   const juce::MemoryBlock* state)
+void VstPluginHost::withPlaybackPaused(const std::function<void()>& change)
 {
-    jassert(playbackEngine == nullptr || playbackEngine->isPaused());
+    std::optional<PlaybackEngine::ScopedPause> pause;
+    if (playbackEngine != nullptr)
+        pause.emplace(*playbackEngine);
+    change();
+}
 
+std::optional<VstPluginHost::Instance> VstPluginHost::buildInstance(const juce::PluginDescription& description,
+                                                                    const juce::MemoryBlock* state)
+{
     if (graph == nullptr)
-        return false;
+        return std::nullopt;
 
     juce::String errorMessage;
     auto pluginInstance =
         formatManager.createPluginInstance(description, graph->getSampleRate(), graph->getBlockSize(), errorMessage);
 
     if (pluginInstance == nullptr)
-        return false;
+        return std::nullopt;
 
     if (state != nullptr)
         pluginInstance->setStateInformation(state->getData(), static_cast<int>(state->getSize()));
-
-    destroyInstance(trackId);
 
     auto midiSourceProcessor = std::make_unique<MidiSourceProcessor>();
     auto* collectorPtr = &midiSourceProcessor->collector;
@@ -364,20 +397,12 @@ bool VstPluginHost::createInstance(TrackId trackId, const juce::PluginDescriptio
     for (int ch = 0; ch < channelsToConnect; ++ch)
         graph->addConnection({{pluginNode->nodeID, ch}, {audioOutNodeId, ch}});
 
-    {
-        std::lock_guard<std::mutex> lock(liveMutex);
-        instances[trackId] = Instance{pluginNode->nodeID, midiSourceNode->nodeID, collectorPtr, {}};
-    }
-    stateWatcher.watch(*pluginNode->getProcessor());
-    return true;
+    return Instance{pluginNode->nodeID, midiSourceNode->nodeID, collectorPtr, {}};
 }
 
-void VstPluginHost::destroyInstance(TrackId trackId)
+void VstPluginHost::releaseInstance(TrackId trackId)
 {
-    jassert(playbackEngine == nullptr || playbackEngine->isPaused());
-
-    auto it = instances.find(trackId);
-    if (it == instances.end())
+    if (!instances.contains(trackId))
         return;
 
     if (auto* processor = getPluginProcessor(trackId))
@@ -385,14 +410,44 @@ void VstPluginHost::destroyInstance(TrackId trackId)
 
     if (onPluginDetached)
         onPluginDetached(trackId);
+}
+
+std::optional<VstPluginHost::Instance> VstPluginHost::unlinkInstance(TrackId trackId)
+{
+    jassert(playbackEngine == nullptr || playbackEngine->isPaused());
+
+    auto it = instances.find(trackId);
+    if (it == instances.end())
+        return std::nullopt;
 
     const Instance instance = it->second;
-    {
-        std::lock_guard<std::mutex> lock(liveMutex);
-        instances.erase(it);
-    }
+    std::lock_guard<std::mutex> lock(liveMutex);
+    instances.erase(it);
+    return instance;
+}
+
+void VstPluginHost::linkInstance(TrackId trackId, const Instance& instance)
+{
+    jassert(playbackEngine == nullptr || playbackEngine->isPaused());
+    jassert(!instances.contains(trackId));
+
+    std::lock_guard<std::mutex> lock(liveMutex);
+    instances.emplace(trackId, instance);
+}
+
+void VstPluginHost::removeFromGraph(const Instance& instance)
+{
     graph->removeNode(instance.sourceNode);
     graph->removeNode(instance.pluginNode);
+}
+
+juce::AudioProcessor* VstPluginHost::processorOf(const Instance& instance) const
+{
+    if (graph == nullptr)
+        return nullptr;
+
+    auto* node = graph->getNodeForId(instance.pluginNode);
+    return node != nullptr ? node->getProcessor() : nullptr;
 }
 
 juce::MidiMessageCollector* VstPluginHost::resolveCollector(const PlaybackTrackContext& ctx) const
