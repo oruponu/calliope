@@ -215,7 +215,7 @@ void VstPluginHost::onNoteOn(const PlaybackTrackContext& ctx, const MidiNote& no
     auto* collector = resolveCollector(ctx);
     if (collector == nullptr)
         return;
-    collector->addMessageToQueue(MidiMessages::noteOn(ctx.channel, note));
+    collector->addMessageToQueue(MidiMessages::stampedNow(MidiMessages::noteOn(ctx.channel, note)));
 }
 
 void VstPluginHost::onNoteOff(const PlaybackTrackContext& ctx, const MidiNote& note)
@@ -223,7 +223,7 @@ void VstPluginHost::onNoteOff(const PlaybackTrackContext& ctx, const MidiNote& n
     auto* collector = resolveCollector(ctx);
     if (collector == nullptr)
         return;
-    collector->addMessageToQueue(MidiMessages::noteOff(ctx.channel, note));
+    collector->addMessageToQueue(MidiMessages::stampedNow(MidiMessages::noteOff(ctx.channel, note)));
 }
 
 void VstPluginHost::onSysEx(const PlaybackTrackContext& ctx, const SysExEvent& sysEx)
@@ -231,7 +231,7 @@ void VstPluginHost::onSysEx(const PlaybackTrackContext& ctx, const SysExEvent& s
     auto* collector = resolveCollector(ctx);
     if (collector == nullptr)
         return;
-    collector->addMessageToQueue(MidiMessages::sysEx(sysEx));
+    collector->addMessageToQueue(MidiMessages::stampedNow(MidiMessages::sysEx(sysEx)));
 }
 
 void VstPluginHost::onMidiEvent(const PlaybackTrackContext& ctx, const MidiEvent& event)
@@ -240,7 +240,7 @@ void VstPluginHost::onMidiEvent(const PlaybackTrackContext& ctx, const MidiEvent
     if (collector == nullptr)
         return;
 
-    collector->addMessageToQueue(MidiMessages::event(ctx.channel, event));
+    collector->addMessageToQueue(MidiMessages::stampedNow(MidiMessages::event(ctx.channel, event)));
 }
 
 void VstPluginHost::sendLive(const PlaybackTrackContext& ctx, const juce::MidiMessage& message)

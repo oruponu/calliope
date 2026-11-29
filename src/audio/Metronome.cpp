@@ -1,5 +1,6 @@
 #include "audio/Metronome.h"
 #include "audio/MetronomeProcessor.h"
+#include "engine/playback/MidiMessages.h"
 #include <memory>
 #include <utility>
 
@@ -26,6 +27,7 @@ void Metronome::onMetronomeClick(bool accent)
     if (processor == nullptr)
         return;
     const int noteNumber = accent ? MetronomeProcessor::accentNoteNumber : MetronomeProcessor::plainNoteNumber;
-    // No timestamp, like plugin notes: both land at the start of the next audio block, so clicks stay in step.
-    processor->collector.addMessageToQueue(juce::MidiMessage::noteOn(1, noteNumber, static_cast<juce::uint8>(127)));
+    // Stamped like plugin notes, so that clicks stay in step with them within the audio block.
+    processor->collector.addMessageToQueue(
+        MidiMessages::stampedNow(juce::MidiMessage::noteOn(1, noteNumber, static_cast<juce::uint8>(127))));
 }

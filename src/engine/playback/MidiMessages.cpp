@@ -33,3 +33,9 @@ juce::MidiMessage MidiMessages::event(int channel, const MidiEvent& event)
 
     return {};
 }
+
+juce::MidiMessage MidiMessages::stampedNow(juce::MidiMessage message)
+{
+    message.setTimeStamp(juce::Time::getMillisecondCounterHiRes() * 0.001);
+    return message;
+}
