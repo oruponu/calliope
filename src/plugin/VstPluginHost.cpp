@@ -148,6 +148,68 @@ std::optional<std::vector<std::byte>> VstPluginHost::getPluginState(TrackId trac
     return PluginAssignmentCodec::toBytes(state);
 }
 
+std::unordered_map<TrackId, juce::AudioProcessor*> VstPluginHost::beginOfflineRender()
+{
+    std::unordered_map<TrackId, juce::AudioProcessor*> processors;
+    if (graph == nullptr)
+        return processors;
+
+    graph->suspendProcessing(true);
+    const double sampleRate = graph->getSampleRate();
+    const int blockSize = graph->getBlockSize();
+    processors.reserve(instances.size());
+    for (const auto& [trackId, _] : instances)
+    {
+        auto* processor = getPluginProcessor(trackId);
+        if (processor == nullptr)
+            continue;
+
+        processor->releaseResources();
+        processor->setNonRealtime(true);
+        processor->prepareToPlay(sampleRate, blockSize);
+        processor->reset();
+        processors.emplace(trackId, processor);
+    }
+    return processors;
+}
+
+void VstPluginHost::endOfflineRender()
+{
+    if (graph == nullptr)
+        return;
+
+    const double sampleRate = graph->getSampleRate();
+    const int blockSize = graph->getBlockSize();
+    for (const auto& [trackId, _] : instances)
+    {
+        auto* processor = getPluginProcessor(trackId);
+        if (processor == nullptr)
+            continue;
+
+        processor->releaseResources();
+        processor->setNonRealtime(false);
+        processor->prepareToPlay(sampleRate, blockSize);
+        processor->reset();
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(liveMutex);
+        for (const auto& instance : instances | std::views::values)
+            instance.collector->reset(sampleRate);
+    }
+    graph->suspendProcessing(false);
+}
+
+double VstPluginHost::getSampleRate() const
+{
+    return graph != nullptr ? graph->getSampleRate() : 0.0;
+}
+
+int VstPluginHost::getBlockSize() const
+{
+    return graph != nullptr ? graph->getBlockSize() : 0;
+}
+
 void VstPluginHost::onNoteOn(const PlaybackTrackContext& ctx, const MidiNote& note)
 {
     auto* collector = resolveCollector(ctx);

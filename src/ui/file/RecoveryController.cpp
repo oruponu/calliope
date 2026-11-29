@@ -3,13 +3,16 @@
 #include "engine/PlaybackEngine.h"
 #include "io/project/RecoveryFileIO.h"
 #include "session/Recorder.h"
+#include "ui/export/AudioExportController.h"
 #include "ui/file/FileOperations.h"
 #include <utility>
 
 RecoveryController::RecoveryController(Document& documentRef, const PlaybackEngine& playbackEngineRef,
-                                       const Recorder& recorderRef, FileOperations& fileOperationsRef)
+                                       const Recorder& recorderRef, FileOperations& fileOperationsRef,
+                                       const AudioExportController& audioExportRef)
     : document(documentRef), playbackEngine(playbackEngineRef), recorder(recorderRef),
-      fileOperations(fileOperationsRef), autoSaver(document, getRecoveryFile(), [this] { return isBusy(); })
+      fileOperations(fileOperationsRef), audioExport(audioExportRef),
+      autoSaver(document, getRecoveryFile(), [this] { return isBusy(); })
 {
     document.onDidReplaceSequence = [this] { autoSaver.songReplaced(); };
 }
@@ -88,5 +91,6 @@ void RecoveryController::closeWindow()
 bool RecoveryController::isBusy() const
 {
     return playbackEngine.isPlaying() || playbackEngine.isCountingIn() || recorder.isRecording() ||
-           fileOperations.isInProgress() || juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown();
+           fileOperations.isInProgress() || audioExport.isExporting() ||
+           juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown();
 }

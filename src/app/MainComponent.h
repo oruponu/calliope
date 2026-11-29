@@ -9,6 +9,7 @@
 #include "session/PlaybackSync.h"
 #include "session/Recorder.h"
 #include "ui/eventlist/EventListComponent.h"
+#include "ui/export/AudioExportController.h"
 #include "ui/file/FileOperations.h"
 #include "ui/file/RecoveryController.h"
 #include "ui/menu/MainMenuModel.h"
@@ -149,7 +150,10 @@ private:
                                       onSequenceLoaded();
                                       updateTitleBar();
                                   }};
-    RecoveryController recovery{document, audio.getPlaybackEngine(), recorder, fileOperations};
+    AudioExportController audioExport{
+        document, audio.getPlaybackEngine(), audio.getPluginHost(), recorder, audio.getAudioDeviceManager(),
+        *this,    [this] { stopPlayback(); }};
+    RecoveryController recovery{document, audio.getPlaybackEngine(), recorder, fileOperations, audioExport};
 
     static constexpr int menuBarHeight = 30;
     static constexpr int transportBarHeight = 64;

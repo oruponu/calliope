@@ -8,6 +8,7 @@ void AppCommands::getAllCommands(juce::Array<juce::CommandID>& commands)
                        saveFileAs,
                        importMidi,
                        exportMidi,
+                       exportAudio,
                        quitApp,
                        togglePlay,
                        returnToStart,
@@ -71,6 +72,9 @@ void AppCommands::getCommandInfo(juce::CommandID commandID, juce::ApplicationCom
         break;
     case exportMidi:
         result.setInfo("Export MIDI...", "", "File", 0);
+        break;
+    case exportAudio:
+        result.setInfo("Export Audio...", "", "File", 0);
         break;
     case quitApp:
         result.setInfo("Exit", "", "File", 0);

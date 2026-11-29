@@ -114,6 +114,7 @@ target_sources(Calliope PRIVATE
     src/io/smf/MetaText.cpp
     src/io/smf/MidiFileIO.cpp
     src/plugin/PluginAssignmentCodec.cpp
+    src/plugin/PluginRenderSource.cpp
     src/plugin/PluginStateChangeWatcher.cpp
     src/plugin/PluginSyncPlan.cpp
     src/plugin/VstPluginHost.cpp
@@ -132,6 +133,10 @@ target_sources(Calliope PRIVATE
     src/ui/eventlist/PositionEditor.cpp
     src/ui/eventlist/ValueEditor.cpp
     src/ui/eventlist/ValueText.cpp
+    src/ui/export/AudioExportController.cpp
+    src/ui/export/AudioExportDialog.cpp
+    src/ui/export/AudioExportJob.cpp
+    src/ui/export/AudioExportTexts.cpp
     src/ui/file/FileOperations.cpp
     src/ui/file/RecoveryController.cpp
     src/ui/menu/MainMenuModel.cpp
