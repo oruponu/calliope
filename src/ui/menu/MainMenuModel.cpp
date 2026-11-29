@@ -37,6 +37,7 @@ juce::PopupMenu MainMenuModel::getMenuForIndex(int menuIndex, const juce::String
         menu.addSeparator();
         menu.addCommandItem(&commandManager, AppCommands::importMidi);
         menu.addCommandItem(&commandManager, AppCommands::exportMidi);
+        menu.addCommandItem(&commandManager, AppCommands::exportAudio);
         menu.addSeparator();
         menu.addCommandItem(&commandManager, AppCommands::quitApp);
     }
