@@ -16,7 +16,7 @@ class TrackOutputController
 {
 public:
     TrackOutputController(VstPluginHost& pluginHost, Document& document, PlaybackEngine& playbackEngine,
-                          PluginCatalogController& pluginCatalog, std::function<void()> stopPlaybackCallback,
+                          PluginCatalogController& pluginCatalog,
                           std::function<void(TrackId)> showPluginEditorCallback);
 
     void showOutputMenu(int trackIndex);
@@ -30,13 +30,11 @@ private:
     void detachPlugin(TrackId trackId);
     void routeToPlugin(TrackId trackId, TrackId target);
     void setDestination(TrackId trackId, MidiTrack::OutputDestination destination);
-    void stopPlaybackIfPlaying();
 
     VstPluginHost& pluginHost;
     Document& document;
     PlaybackEngine& playbackEngine;
     PluginCatalogController& pluginCatalog;
-    std::function<void()> stopPlayback;
     std::function<void(TrackId)> showPluginEditor;
     std::unique_ptr<juce::FileChooser> fileChooser;
 

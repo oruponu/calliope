@@ -77,10 +77,8 @@ private:
     AudioMidiHost audio{[this](const juce::String& id) { recorder.releaseSource(id); }};
     PlaybackSync playbackSync{audio.getPlaybackEngine(), document.getSequence()};
     PluginCatalogController pluginCatalog{audio.getPluginHost().getFormatManager()};
-    TrackOutputController trackOutput{
-        audio.getPluginHost(),      document,
-        audio.getPlaybackEngine(),  pluginCatalog,
-        [this] { stopPlayback(); }, [this](TrackId trackId) { editorController.showEditor(trackId); }};
+    TrackOutputController trackOutput{audio.getPluginHost(), document, audio.getPlaybackEngine(), pluginCatalog,
+                                      [this](TrackId trackId) { editorController.showEditor(trackId); }};
     PluginEditorController editorController{audio.getPluginHost(), *this, commandManager, *this};
 
     TransportBarComponent transportBar{document, audio.getPlaybackEngine()};
