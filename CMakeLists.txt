@@ -73,6 +73,7 @@ target_sources(Calliope PRIVATE
     src/app/AudioMidiHost.cpp
     src/app/Main.cpp
     src/app/MainComponent.cpp
+    src/app/PlayheadDeviceCallback.cpp
     src/app/PlayheadLinks.cpp
     src/app/SelectionLinks.cpp
     src/audio/ClickVoice.cpp
@@ -96,6 +97,8 @@ target_sources(Calliope PRIVATE
     src/engine/playback/PlaybackSnapshot.cpp
     src/engine/playhead/PlayheadFeed.cpp
     src/engine/playhead/PlayheadPosition.cpp
+    src/engine/playhead/ToPositionInfo.cpp
+    src/engine/playhead/TransportPlayHead.cpp
     src/engine/recording/InputQuantize.cpp
     src/engine/recording/RecordingInbox.cpp
     src/engine/recording/TakeBuilder.cpp

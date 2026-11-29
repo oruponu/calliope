@@ -73,6 +73,9 @@ PlaybackEngine::ScopedPause::ScopedPause(PlaybackEngine& engineRef) : engine(eng
     engine.pausedAtMs = juce::Time::getMillisecondCounterHiRes();
     if (auto* inbox = engine.recordingInbox.load())
         inbox->clockHalted();
+    // Holds the position while paused, so that plugins do not see it run ahead of the timer.
+    if (engine.playing && !engine.countingIn)
+        engine.publishPlaying(engine.pausedAtMs, engine.tickPosition.load(), 0.0);
 }
 
 PlaybackEngine::ScopedPause::~ScopedPause()
@@ -97,11 +100,17 @@ PlaybackEngine::ScopedPause::~ScopedPause()
         if (inbox != nullptr)
             inbox->countInDelayed(engine.countInEndMs);
     }
-    else if (inbox != nullptr)
+    else
     {
         const double tick = engine.tickPosition.load();
-        inbox->updateClock(engine.lastCallbackTimeMs, tick, ticksPerMsAt(*engine.currentOwner, static_cast<int>(tick)),
-                           engine.currentLoop());
+        const double ticksPerMs = ticksPerMsAt(*engine.currentOwner, static_cast<int>(tick));
+        if (inbox != nullptr)
+            inbox->updateClock(engine.lastCallbackTimeMs, tick, ticksPerMs, engine.currentLoop());
+        // Anchors the published clock at the resume time, so that the first audio block does not locate before the
+        // position held during the pause.
+        engine.passStartTick = static_cast<int>(tick);
+        engine.passStartedByLoop = false;
+        engine.publishPlaying(engine.lastCallbackTimeMs, tick, ticksPerMs);
     }
     engine.startTimer(1);
 }
@@ -128,6 +137,8 @@ void PlaybackEngine::setSequence(const MidiSequence* seq)
         currentOwner.reset();
         lastSeenSnapshot.reset();
         pendingSeekTick.store(-1);
+        playheadFeed.publishSnapshot(nullptr);
+        publishStopped();
         return;
     }
     rebuildSnapshot();
@@ -146,6 +157,7 @@ void PlaybackEngine::rebuildSnapshot()
         PlaybackSnapshot::build(*sequence, recordingLayer != nullptr ? &recordingLayer->getTake() : nullptr));
     currentOwner = fresh;
     snapshot.store(fresh);
+    playheadFeed.publishSnapshot(fresh);
 }
 
 void PlaybackEngine::play()
@@ -159,11 +171,12 @@ void PlaybackEngine::play()
     sentState.clear();
     lastSeenSnapshot.reset();
     lastCallbackTimeMs = juce::Time::getMillisecondCounterHiRes();
+    const int tick = static_cast<int>(tickPosition.load());
+    passStartTick = tick;
+    passStartedByLoop = false;
     if (auto* inbox = recordingInbox.load())
-    {
-        const int tick = static_cast<int>(tickPosition.load());
         inbox->playbackStarted(lastCallbackTimeMs, tick, ticksPerMsAt(*currentOwner, tick), currentLoop());
-    }
+    publishPlaying(lastCallbackTimeMs, tick, ticksPerMsAt(*currentOwner, tick));
     startTimer(1);
 }
 
@@ -195,6 +208,7 @@ void PlaybackEngine::playWithCountIn(int bars)
     lastCallbackTimeMs = countInStartMs;
     if (auto* inbox = recordingInbox.load())
         inbox->countInStarted(countInEndMs, tick, countInTicksPerMs, currentLoop());
+    publishCountingIn(tick);
     startTimer(1);
 }
 
@@ -220,6 +234,7 @@ void PlaybackEngine::stop()
     const int seek = pendingSeekTick.exchange(-1);
     if (seek >= 0)
         tickPosition.store((double)seek);
+    publishStopped();
 
     if (onStopped)
         onStopped();
@@ -247,12 +262,15 @@ void PlaybackEngine::setPositionInTicks(int tick)
         processor.sendAllNoteOffs(sink);
         tickPosition.store((double)tick);
         pendingSeekTick.store(-1);
+        publishStopped();
     }
 }
 
 void PlaybackEngine::setLoopEnabled(bool enabled)
 {
     loopEnabled.store(enabled);
+    if (!playing)
+        publishStopped();
 }
 bool PlaybackEngine::isLoopEnabled() const
 {
@@ -261,6 +279,8 @@ bool PlaybackEngine::isLoopEnabled() const
 void PlaybackEngine::setLoopRange(int startTick, int endTick)
 {
     loopRange.store(packLoop(startTick, endTick));
+    if (!playing)
+        publishStopped();
 }
 int PlaybackEngine::getLoopStartTick() const
 {
@@ -315,6 +335,49 @@ LoopRange PlaybackEngine::currentLoop() const
     return {loopEnabled.load(), loopStartOf(packed), loopEndOf(packed)};
 }
 
+void PlaybackEngine::setRecordingActive(bool active)
+{
+    recordingActive.store(active);
+}
+
+PlayheadFeed& PlaybackEngine::getPlayheadFeed()
+{
+    return playheadFeed;
+}
+
+void PlaybackEngine::publishStopped()
+{
+    TransportState state;
+    state.mode = TransportState::Mode::Stopped;
+    state.clock.tick = tickPosition.load();
+    state.clock.loop = currentLoop();
+    playheadFeed.publishState(state);
+}
+
+void PlaybackEngine::publishCountingIn(int startTick)
+{
+    TransportState state;
+    state.mode = TransportState::Mode::CountingIn;
+    state.recording = recordingActive.load();
+    state.clock.tick = static_cast<double>(startTick);
+    state.clock.loop = currentLoop();
+    playheadFeed.publishState(state);
+}
+
+void PlaybackEngine::publishPlaying(double timeMs, double tick, double ticksPerMs)
+{
+    TransportState state;
+    state.mode = TransportState::Mode::Playing;
+    state.recording = recordingActive.load();
+    state.clock.timeMs = timeMs;
+    state.clock.tick = tick;
+    state.clock.ticksPerMs = ticksPerMs;
+    state.clock.loop = currentLoop();
+    state.clock.passStartTick = passStartTick;
+    state.clock.passStartedByLoop = passStartedByLoop;
+    playheadFeed.publishState(state);
+}
+
 void PlaybackEngine::hiResTimerCallback()
 {
     if (!playing)
@@ -347,6 +410,8 @@ void PlaybackEngine::hiResTimerCallback()
         const int fromTick = static_cast<int>(tickPosition.load());
         processor.sendAllNoteOffs(sink);
         tickPosition.store((double)seek);
+        passStartTick = seek;
+        passStartedByLoop = false;
         processor.resetCursors(*snap, seek);
         chaseAll(*snap, seek, sink);
         // The seek lands at the previous callback's time; this callback then advances from there.
@@ -382,8 +447,11 @@ void PlaybackEngine::hiResTimerCallback()
         const int headEnd = (int)wrapped;
         if (headEnd > ls)
             processRange(*snap, ls, headEnd, sink);
+        passStartTick = ls;
+        passStartedByLoop = true;
         if (inbox != nullptr)
             inbox->loopWrapped(now, wrapped, ticksPerMsAt(*snap, headEnd), {true, ls, le});
+        publishPlaying(now, wrapped, ticksPerMsAt(*snap, headEnd));
         return;
     }
 
@@ -393,6 +461,7 @@ void PlaybackEngine::hiResTimerCallback()
         processRange(*snap, previousTick, currentTick, sink);
     if (inbox != nullptr)
         inbox->updateClock(now, newPos, ticksPerMsAt(*snap, currentTick), currentLoop());
+    publishPlaying(now, newPos, ticksPerMsAt(*snap, currentTick));
 }
 
 bool PlaybackEngine::advanceCountIn(const PlaybackSnapshot& snap, RecordingInbox* inbox, PlaybackListener& sink)
@@ -417,6 +486,7 @@ bool PlaybackEngine::advanceCountIn(const PlaybackSnapshot& snap, RecordingInbox
             pendingSeekTick.compare_exchange_strong(none, seek);
         }
     }
+    publishCountingIn(startTick);
     // Sent at the start of the count-in, so that the instruments are ready for the first note. A rejected seek is
     // chased as the jump it becomes.
     if (updated && (needsFullChase || seek >= 0))
@@ -434,6 +504,8 @@ bool PlaybackEngine::advanceCountIn(const PlaybackSnapshot& snap, RecordingInbox
         return false;
 
     countingIn = false;
+    passStartTick = startTick;
+    passStartedByLoop = false;
     // Playback starts at the end of the count-in, where the inbox already anchors its clock.
     lastCallbackTimeMs = countInEndMs;
     lastSeenSnapshot.reset();

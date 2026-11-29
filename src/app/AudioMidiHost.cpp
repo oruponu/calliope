@@ -18,7 +18,8 @@ AudioMidiHost::AudioMidiHost(std::function<void(const juce::String&)> inputSourc
     const auto audioOutNodeId = audioGraph.addNode(std::make_unique<IOProcessor>(IOProcessor::audioOutputNode))->nodeID;
     pluginHost.prepare(audioGraph, audioOutNodeId);
 
-    audioDeviceManager.addAudioCallback(&audioPlayer);
+    audioDeviceManager.addAudioCallback(&deviceCallback);
+    audioGraph.setPlayHead(&transportPlayHead);
     audioPlayer.setProcessor(&audioGraph);
     // The graph has no output channels until the player prepares it, so connections made earlier are rejected.
     metronome.prepare(audioGraph, audioOutNodeId);
@@ -46,7 +47,8 @@ void AudioMidiHost::shutDown()
     playbackEngine.removeListener(&midiOutput);
     midiOutput.close();
     audioPlayer.setProcessor(nullptr);
-    audioDeviceManager.removeAudioCallback(&audioPlayer);
+    audioDeviceManager.removeAudioCallback(&deviceCallback);
+    audioGraph.setPlayHead(nullptr);
     audioDeviceManager.closeAudioDevice();
 }
 

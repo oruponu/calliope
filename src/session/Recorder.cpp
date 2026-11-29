@@ -50,6 +50,7 @@ void Recorder::start()
         return;
     builder.begin(target, inbox.beginSegment(now()));
     recording = true;
+    engine.setRecordingActive(true);
     startTimerHz(drainRateHz);
     if (onRecordingChanged)
         onRecordingChanged(true);
@@ -60,6 +61,7 @@ void Recorder::finish()
     if (!recording)
         return;
     recording = false;
+    engine.setRecordingActive(false);
     stopTimer();
 
     auto end = inbox.endSegment(now());
