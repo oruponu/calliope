@@ -97,6 +97,10 @@ target_sources(Calliope PRIVATE
     src/engine/recording/InputQuantize.cpp
     src/engine/recording/RecordingInbox.cpp
     src/engine/recording/TakeBuilder.cpp
+    src/engine/render/ExportScope.cpp
+    src/engine/render/MixdownRenderer.cpp
+    src/engine/render/RenderEventScheduler.cpp
+    src/engine/render/TailTracker.cpp
     src/engine/thru/ThruRouter.cpp
     src/engine/thru/ThruTarget.cpp
     src/engine/transport/PlaybackClock.cpp

@@ -28,6 +28,7 @@ set(FOLDER_engine/metronome "")
 set(FOLDER_engine/recording "engine/transport")
 set(FOLDER_engine/playback "engine/recording")
 set(FOLDER_engine/chase "engine/playback")
+set(FOLDER_engine/render "engine/playback;engine/chase")
 set(FOLDER_engine/thru "engine/playback")
 
 set(LAYER_undo "model;edit;engine")

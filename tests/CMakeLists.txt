@@ -13,6 +13,10 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/recording/InputQuantize.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/recording/RecordingInbox.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/recording/TakeBuilder.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/render/ExportScope.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/render/MixdownRenderer.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/render/RenderEventScheduler.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/render/TailTracker.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/thru/ThruRouter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/thru/ThruTarget.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/transport/PlaybackClock.cpp
@@ -90,6 +94,10 @@ target_sources(CalliopeTests PRIVATE
     engine/recording/InputQuantizeTests.cpp
     engine/recording/RecordingInboxTests.cpp
     engine/recording/TakeBuilderTests.cpp
+    engine/render/ExportScopeTests.cpp
+    engine/render/MixdownRendererTests.cpp
+    engine/render/RenderEventSchedulerTests.cpp
+    engine/render/TailTrackerTests.cpp
     engine/thru/ThruRouterTests.cpp
     engine/thru/ThruTargetTests.cpp
     engine/transport/PlaybackClockTests.cpp
