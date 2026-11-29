@@ -122,3 +122,12 @@ TEST_CASE("a count-in to the bar start before the playhead accents its first cli
         countInClicksInRange(countIn, 0, 1440) ==
         std::vector<MetronomeClick>{{0, true}, {240, false}, {480, false}, {720, false}, {960, false}, {1200, false}});
 }
+
+TEST_CASE("the time signature at a tick", "[engine][metronome]")
+{
+    const std::vector<TimeSignatureChange> signatures{{0, 4, 4}, {1920, 3, 4}};
+    CHECK(timeSignatureAt(signatures, 1919) == TimeSignatureChange{0, 4, 4});
+    CHECK(timeSignatureAt(signatures, 1920) == TimeSignatureChange{1920, 3, 4});
+    CHECK(timeSignatureAt(signatures, -1) == TimeSignatureChange{0, 4, 4});
+    CHECK(timeSignatureAt({}, 100) == TimeSignatureChange{0, 4, 4});
+}

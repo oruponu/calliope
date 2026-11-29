@@ -22,6 +22,9 @@ struct CountIn
 CountIn makeCountIn(const std::vector<TimeSignatureChange>& timeSignatures, int ticksPerQuarterNote, int startTick,
                     int bars);
 
+// The time signature in force at tick; the first one also covers the ticks before it. 4/4 when there is none.
+TimeSignatureChange timeSignatureAt(const std::vector<TimeSignatureChange>& timeSignatures, int tick);
+
 // On the same bars as the count-in clicks, so a count-in to it starts with the accent.
 int barStartAtOrBefore(const std::vector<TimeSignatureChange>& timeSignatures, int ticksPerQuarterNote, int tick);
 

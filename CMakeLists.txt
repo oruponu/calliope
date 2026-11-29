@@ -94,6 +94,7 @@ target_sources(Calliope PRIVATE
     src/engine/playback/MidiMessages.cpp
     src/engine/playback/PlaybackProcessor.cpp
     src/engine/playback/PlaybackSnapshot.cpp
+    src/engine/playhead/PlayheadPosition.cpp
     src/engine/recording/InputQuantize.cpp
     src/engine/recording/RecordingInbox.cpp
     src/engine/recording/TakeBuilder.cpp

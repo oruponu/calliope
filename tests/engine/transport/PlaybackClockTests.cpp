@@ -1,5 +1,7 @@
 #include "engine/transport/PlaybackClock.h"
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 
 namespace
 {
@@ -87,4 +89,17 @@ TEST_CASE("input stamped before playback started is placed at the start", "[engi
 {
     auto clock = clockAt(1000.0, 0.0);
     CHECK(locate(clock, 900.0) == ClockPosition{1, 0});
+}
+
+TEST_CASE("the exact tick keeps the fraction", "[engine][clock]")
+{
+    const auto clock = clockAt(1000.0, 480.0);
+    CHECK(locateTick(clock, 1010.5) == Catch::Approx(480.0 + 10.5 * 0.96));
+}
+
+TEST_CASE("the exact tick wraps like locate", "[engine][clock]")
+{
+    auto clock = clockAt(1000.0, 1910.0, 3);
+    clock.loop = {true, 0, 1920};
+    CHECK(std::floor(locateTick(clock, 1020.0)) == locate(clock, 1020.0).tick);
 }

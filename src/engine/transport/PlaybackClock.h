@@ -19,3 +19,6 @@ struct PlaybackClock
 // moves into the next pass (once at most, like PlaybackEngine); going back before a loop wrap moves into the previous
 // one; going back before a jump or the start of playback stops at the pass start.
 ClockPosition locate(const PlaybackClock& clock, double timeMs);
+
+// Like locate, without truncating the tick. Never below 0.
+double locateTick(const PlaybackClock& clock, double timeMs);

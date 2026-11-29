@@ -10,6 +10,7 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/playback/MidiMessages.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/playback/PlaybackProcessor.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/playback/PlaybackSnapshot.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/playhead/PlayheadPosition.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/recording/InputQuantize.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/recording/RecordingInbox.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/recording/TakeBuilder.cpp
@@ -93,6 +94,7 @@ target_sources(CalliopeTests PRIVATE
     engine/playback/MidiMessagesTests.cpp
     engine/playback/PlaybackProcessorTests.cpp
     engine/playback/PlaybackSnapshotTests.cpp
+    engine/playhead/PlayheadPositionTests.cpp
     engine/recording/InputQuantizeTests.cpp
     engine/recording/RecordingInboxTests.cpp
     engine/recording/TakeBuilderTests.cpp
