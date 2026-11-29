@@ -91,6 +91,7 @@ target_sources(Calliope PRIVATE
     src/engine/chase/ChaseTracker.cpp
     src/engine/metronome/CountIn.cpp
     src/engine/metronome/MetronomeClicks.cpp
+    src/engine/playback/MidiMessages.cpp
     src/engine/playback/PlaybackProcessor.cpp
     src/engine/playback/PlaybackSnapshot.cpp
     src/engine/recording/InputQuantize.cpp
