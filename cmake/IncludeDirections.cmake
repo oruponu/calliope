@@ -37,6 +37,7 @@ set(FOLDER_undo/event "undo")
 set(FOLDER_undo/track "undo")
 
 set(LAYER_io "model")
+set(FOLDER_io/audio "")
 set(FOLDER_io/smf "")
 set(FOLDER_io/project "")
 

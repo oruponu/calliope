@@ -20,6 +20,7 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/thru/ThruRouter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/thru/ThruTarget.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/transport/PlaybackClock.cpp
+    ${PROJECT_SOURCE_DIR}/src/io/audio/WavFileWriter.cpp
     ${PROJECT_SOURCE_DIR}/src/io/project/ProjectFileIO.cpp
     ${PROJECT_SOURCE_DIR}/src/io/project/ProjectXmlReader.cpp
     ${PROJECT_SOURCE_DIR}/src/io/project/ProjectXmlWriter.cpp
@@ -101,6 +102,7 @@ target_sources(CalliopeTests PRIVATE
     engine/thru/ThruRouterTests.cpp
     engine/thru/ThruTargetTests.cpp
     engine/transport/PlaybackClockTests.cpp
+    io/audio/WavFileWriterTests.cpp
     io/project/ProjectFileIOTests.cpp
     io/project/ProjectXmlReadTests.cpp
     io/project/ProjectXmlRoundTripTests.cpp
@@ -182,6 +184,7 @@ target_link_libraries(CalliopeTests PRIVATE
     CalliopeEdit
     Catch2::Catch2WithMain
     juce::juce_audio_basics
+    juce::juce_audio_formats
     juce::juce_data_structures
 )
 

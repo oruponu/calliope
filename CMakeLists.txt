@@ -104,6 +104,7 @@ target_sources(Calliope PRIVATE
     src/engine/thru/ThruRouter.cpp
     src/engine/thru/ThruTarget.cpp
     src/engine/transport/PlaybackClock.cpp
+    src/io/audio/WavFileWriter.cpp
     src/io/project/ProjectFileIO.cpp
     src/io/project/ProjectXmlReader.cpp
     src/io/project/ProjectXmlWriter.cpp
