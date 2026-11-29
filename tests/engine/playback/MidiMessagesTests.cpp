@@ -58,3 +58,15 @@ TEST_CASE("a SysEx event becomes a SysEx message of its bytes", "[midi-messages]
     CHECK(message.getSysExData()[1] == 0x10);
     CHECK(message.getSysExData()[2] == 0x42);
 }
+
+TEST_CASE("a message stamped now carries the current time in seconds", "[midi-messages]")
+{
+    const double before = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    const auto message = MidiMessages::stampedNow(juce::MidiMessage::noteOn(1, 60, static_cast<juce::uint8>(100)));
+    const double after = juce::Time::getMillisecondCounterHiRes() * 0.001;
+
+    CHECK(message.isNoteOn());
+    CHECK(message.getNoteNumber() == 60);
+    CHECK(message.getTimeStamp() >= before);
+    CHECK(message.getTimeStamp() <= after);
+}
