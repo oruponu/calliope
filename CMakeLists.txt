@@ -105,6 +105,7 @@ target_sources(Calliope PRIVATE
     src/engine/render/ExportScope.cpp
     src/engine/render/MixdownRenderer.cpp
     src/engine/render/RenderEventScheduler.cpp
+    src/engine/render/RenderTimeline.cpp
     src/engine/render/TailTracker.cpp
     src/engine/thru/ThruRouter.cpp
     src/engine/thru/ThruTarget.cpp

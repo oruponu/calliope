@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/playhead/PlayheadPosition.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 
 class RenderSource
@@ -12,5 +13,6 @@ public:
     // Leading channels of that buffer mixed into left and right: 0, 1 (left only) or 2.
     virtual int getNumMixedChannels() const = 0;
     // The buffer arrives cleared.
-    virtual void process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) = 0;
+    virtual void process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi,
+                         const PlayheadPosition& position) = 0;
 };

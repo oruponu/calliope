@@ -16,13 +16,13 @@ renderSources(const std::unordered_map<TrackId, std::unique_ptr<PluginRenderSour
 
 AudioExportJob::AudioExportJob(PlaybackSnapshot snapshotValue,
                                std::unordered_map<TrackId, std::unique_ptr<PluginRenderSource>> sourcesValue,
-                               int startTick, int endTick, double sampleRate, int blockSize,
+                               int startTick, int endTick, double sampleRate, int blockSize, LoopRange loop,
                                std::unique_ptr<juce::TemporaryFile> temporaryFileValue,
                                std::unique_ptr<WavFileWriter> writerValue, juce::Component& owner,
                                std::function<void(AudioExportResult)> completedCallback)
     : ThreadWithProgressWindow("Export Audio", true, true, -1, {}, &owner), snapshot(std::move(snapshotValue)),
       sources(std::move(sourcesValue)),
-      renderer(snapshot, startTick, endTick, sampleRate, blockSize, renderSources(sources)),
+      renderer(snapshot, startTick, endTick, sampleRate, blockSize, renderSources(sources), loop),
       temporaryFile(std::move(temporaryFileValue)), writer(std::move(writerValue)), outputBuffer(2, blockSize),
       completed(std::move(completedCallback))
 {

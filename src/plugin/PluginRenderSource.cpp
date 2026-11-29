@@ -1,8 +1,8 @@
 #include "plugin/PluginRenderSource.h"
+#include "engine/playhead/ToPositionInfo.h"
 #include <algorithm>
 
-PluginRenderSource::PluginRenderSource(juce::AudioProcessor& processorRef)
-    : processor(processorRef), sampleRate(processor.getSampleRate())
+PluginRenderSource::PluginRenderSource(juce::AudioProcessor& processorRef) : processor(processorRef)
 {
     processor.setPlayHead(this);
 }
@@ -27,17 +27,15 @@ int PluginRenderSource::getNumMixedChannels() const
     return std::min(processor.getMainBusNumOutputChannels(), 2);
 }
 
-void PluginRenderSource::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+void PluginRenderSource::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi,
+                                 const PlayheadPosition& position)
 {
+    positionInfo = toPositionInfo(position);
     const juce::ScopedLock lock(processor.getCallbackLock());
     processor.processBlock(buffer, midi);
-    samplePosition += buffer.getNumSamples();
 }
 
 juce::Optional<juce::AudioPlayHead::PositionInfo> PluginRenderSource::getPosition() const
 {
-    PositionInfo info;
-    info.setTimeInSamples(samplePosition);
-    info.setTimeInSeconds(sampleRate > 0.0 ? static_cast<double>(samplePosition) / sampleRate : 0.0);
-    return info;
+    return positionInfo;
 }

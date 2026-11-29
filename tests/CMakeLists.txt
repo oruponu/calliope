@@ -20,6 +20,7 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/render/ExportScope.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/render/MixdownRenderer.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/render/RenderEventScheduler.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/render/RenderTimeline.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/render/TailTracker.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/thru/ThruRouter.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/thru/ThruTarget.cpp
@@ -108,6 +109,7 @@ target_sources(CalliopeTests PRIVATE
     engine/render/ExportScopeTests.cpp
     engine/render/MixdownRendererTests.cpp
     engine/render/RenderEventSchedulerTests.cpp
+    engine/render/RenderTimelineTests.cpp
     engine/render/TailTrackerTests.cpp
     engine/thru/ThruRouterTests.cpp
     engine/thru/ThruTargetTests.cpp

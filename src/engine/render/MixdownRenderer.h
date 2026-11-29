@@ -3,6 +3,7 @@
 #include "engine/playback/PlaybackSnapshot.h"
 #include "engine/render/RenderEventScheduler.h"
 #include "engine/render/RenderSource.h"
+#include "engine/render/RenderTimeline.h"
 #include "engine/render/TailTracker.h"
 #include <cstddef>
 #include <cstdint>
@@ -15,7 +16,7 @@ class MixdownRenderer
 public:
     // sources: by the track ID that contexts route to. Everything passed in must outlive the renderer.
     MixdownRenderer(const PlaybackSnapshot& renderedRef, int startTick, int endTick, double sampleRate, int blockSize,
-                    std::unordered_map<TrackId, RenderSource*> sources);
+                    std::unordered_map<TrackId, RenderSource*> sources, LoopRange loop = {});
 
     // Writes the next samples of the mix to the start of out's first two channels (out holds at least blockSize
     // samples) and returns how many. May return 0 while latency is being skipped.
@@ -47,6 +48,7 @@ private:
 
     int blockSize;
     RenderEventScheduler scheduler;
+    RenderTimeline timeline;
     TailTracker tailTracker;
     std::vector<SourceState> sourceStates;
     std::vector<PendingMessage> pendingMessages;
