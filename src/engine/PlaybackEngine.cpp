@@ -319,6 +319,13 @@ void PlaybackEngine::releaseActiveNotesForTrack(TrackId trackId)
     processor.releaseActiveNotesForTrack(trackId, sink);
 }
 
+void PlaybackEngine::resendChaseToPlugin(TrackId pluginTrack)
+{
+    jassert(isPaused());
+    forgetPluginInstrument(sentState, chasedContexts, pluginTrack);
+    lastSeenSnapshot.reset();
+}
+
 bool PlaybackEngine::isPaused() const
 {
     return pauseDepth > 0;

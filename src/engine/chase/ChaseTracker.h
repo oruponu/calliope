@@ -4,6 +4,7 @@
 #include "engine/playback/PlaybackTrackContext.h"
 #include "model/chase/ChaseItem.h"
 #include "model/chase/ChaseScan.h"
+#include "model/track/TrackId.h"
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,8 @@ public:
     void record(const PlaybackTrackContext& ctx, const MidiEvent& event);
     // The sent state of target as items in the order they are sent, each event carrying tick.
     std::vector<ChaseItem> itemsOf(const ChaseTarget& target, int tick) const;
+    // Drops what the targets on the plugin of pluginTrack have been sent.
+    void forgetPlugin(TrackId pluginTrack);
 
 private:
     std::vector<std::pair<ChaseTarget, ChaseScan>> scans;

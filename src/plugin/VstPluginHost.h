@@ -80,7 +80,8 @@ private:
     void releaseInstance(TrackId trackId);
     // Playback must be paused.
     std::optional<Instance> unlinkInstance(TrackId trackId);
-    // Puts a built instance within the reach of playback. Playback must be paused, and trackId must have no instance.
+    // Puts a built instance within the reach of playback, as a new instrument to chase. Playback must be paused, and
+    // trackId must have no instance.
     void linkInstance(TrackId trackId, const Instance& instance);
     void removeFromGraph(const Instance& instance);
     juce::AudioProcessor* processorOf(const Instance& instance) const;

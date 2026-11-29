@@ -431,8 +431,12 @@ void VstPluginHost::linkInstance(TrackId trackId, const Instance& instance)
     jassert(playbackEngine == nullptr || playbackEngine->isPaused());
     jassert(!instances.contains(trackId));
 
-    std::lock_guard<std::mutex> lock(liveMutex);
-    instances.emplace(trackId, instance);
+    {
+        std::lock_guard<std::mutex> lock(liveMutex);
+        instances.emplace(trackId, instance);
+    }
+    if (playbackEngine != nullptr)
+        playbackEngine->resendChaseToPlugin(trackId);
 }
 
 void VstPluginHost::removeFromGraph(const Instance& instance)
