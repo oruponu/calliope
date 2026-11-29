@@ -11,11 +11,9 @@
 TrackOutputController::TrackOutputController(VstPluginHost& pluginHostRef, Document& documentRef,
                                              PlaybackEngine& playbackEngineRef,
                                              PluginCatalogController& pluginCatalogRef,
-                                             std::function<void()> stopPlaybackCallback,
                                              std::function<void(TrackId)> showPluginEditorCallback)
     : pluginHost(pluginHostRef), document(documentRef), playbackEngine(playbackEngineRef),
-      pluginCatalog(pluginCatalogRef), stopPlayback(std::move(stopPlaybackCallback)),
-      showPluginEditor(std::move(showPluginEditorCallback))
+      pluginCatalog(pluginCatalogRef), showPluginEditor(std::move(showPluginEditorCallback))
 {
 }
 
@@ -102,7 +100,6 @@ void TrackOutputController::choosePluginFile(std::function<void(const juce::File
 
 void TrackOutputController::attachPluginFile(TrackId trackId, const juce::File& file)
 {
-    stopPlaybackIfPlaying();
     if (auto description = pluginHost.describePluginFile(file))
         attachPlugin(trackId, *description);
 }
@@ -110,14 +107,19 @@ void TrackOutputController::attachPluginFile(TrackId trackId, const juce::File& 
 void TrackOutputController::attachPlugin(TrackId trackId, const juce::PluginDescription& description)
 {
     auto& sequence = document.getSequence();
-    if (sequence.indexOf(trackId) < 0)
+    const int index = sequence.indexOf(trackId);
+    if (index < 0)
         return;
 
-    stopPlaybackIfPlaying();
+    const bool outputToOwnPlugin =
+        sequence.getTrack(index).getOutputDestination() == MidiTrack::OutputDestination::Plugin &&
+        sequence.resolveRouteTarget(index) == trackId;
     if (!pluginHost.attachPlugin(trackId, description))
         return;
 
-    const int index = sequence.indexOf(trackId);
+    // A track already playing its own plugin had its notes released along with the replaced instance.
+    if (!outputToOwnPlugin)
+        playbackEngine.releaseActiveNotesForTrack(trackId);
     {
         MidiSequence::ChangeBatch batch(sequence);
         sequence.setTrackPluginAssignment(index, std::make_shared<const PluginAssignment>(
@@ -135,7 +137,6 @@ void TrackOutputController::detachPlugin(TrackId trackId)
     if (index < 0)
         return;
 
-    stopPlaybackIfPlaying();
     playbackEngine.releaseActiveNotesForTrack(trackId);
     pluginHost.detachPlugin(trackId);
     MidiSequence::ChangeBatch batch(sequence);
@@ -165,10 +166,4 @@ void TrackOutputController::setDestination(TrackId trackId, MidiTrack::OutputDes
 
     playbackEngine.releaseActiveNotesForTrack(trackId);
     sequence.setTrackOutputDestination(index, destination);
-}
-
-void TrackOutputController::stopPlaybackIfPlaying()
-{
-    if (playbackEngine.isPlaying())
-        stopPlayback();
 }
