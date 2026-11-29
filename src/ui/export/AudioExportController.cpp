@@ -161,6 +161,7 @@ void AudioExportController::startExport(const juce::File& file, AudioExportChoic
 
     job = std::make_unique<AudioExportJob>(
         std::move(scope.rendered), std::move(sources), startTick, endTick, sampleRate, blockSize,
+        LoopRange{playbackEngine.isLoopEnabled(), playbackEngine.getLoopStartTick(), playbackEngine.getLoopEndTick()},
         std::move(temporaryFile), std::move(writer), dialogOwner,
         [safeThis = juce::WeakReference<AudioExportController>(this)](AudioExportResult result)
         {

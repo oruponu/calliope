@@ -1,5 +1,6 @@
 #include "engine/render/MixdownRenderer.h"
 #include <algorithm>
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <unordered_map>
 #include <utility>
@@ -22,7 +23,7 @@ public:
 
     int getNumMixedChannels() const override { return mixedChannels; }
 
-    void process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
+    void process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi, const PlayheadPosition&) override
     {
         receivedMidi += midi.getNumEvents();
         int rendered = 0;
@@ -78,12 +79,35 @@ public:
 
     int getNumMixedChannels() const override { return 2; }
 
-    void process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+    void process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&, const PlayheadPosition&) override
     {
         for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
             for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
                 buffer.setSample(channel, sample, 0.25f);
     }
+};
+
+class PositionSource : public RenderSource
+{
+public:
+    explicit PositionSource(int latencySamples) : latencySamples(latencySamples) {}
+
+    int getLatencySamples() const override { return latencySamples; }
+
+    int getNumBufferChannels() const override { return 2; }
+
+    int getNumMixedChannels() const override { return 2; }
+
+    void process(juce::AudioBuffer<float>&, juce::MidiBuffer&, const PlayheadPosition& position) override
+    {
+        positions.push_back(position);
+    }
+
+    const std::vector<PlayheadPosition>& getPositions() const { return positions; }
+
+private:
+    int latencySamples;
+    std::vector<PlayheadPosition> positions;
 };
 
 struct RenderedAudio
@@ -260,4 +284,49 @@ TEST_CASE("progress reaches one at the end of the range", "[mixdown]")
     CHECK(renderer.getProgress() == 1.0);
     renderer.renderNextBlock(block);
     CHECK(renderer.getProgress() == 1.0);
+}
+
+TEST_CASE("each source hears the position of its own events", "[mixdown]")
+{
+    constexpr int blockSize = 480;
+    MidiSequence seq;
+    seq.addTrack();
+    seq.addTrack();
+    const TrackId firstTarget = seq.getTrack(0).getId();
+    const TrackId secondTarget = seq.getTrack(1).getId();
+    const auto rendered = PlaybackSnapshot::build(seq);
+    PositionSource immediate(0);
+    PositionSource delayed(240);
+    MixdownRenderer renderer(rendered, 0, 1920, 48000.0, blockSize,
+                             {{firstTarget, &immediate}, {secondTarget, &delayed}});
+    juce::AudioBuffer<float> block(2, blockSize);
+
+    renderer.renderNextBlock(block);
+    renderer.renderNextBlock(block);
+
+    REQUIRE(immediate.getPositions().size() == 2);
+    REQUIRE(delayed.getPositions().size() == 2);
+    CHECK(immediate.getPositions()[0].ppq == Catch::Approx(-240.0 / 24000.0));
+    CHECK(delayed.getPositions()[0].ppq == Catch::Approx(0.0));
+    CHECK(immediate.getPositions()[1].ppq == Catch::Approx(-240.0 / 24000.0 + 0.02));
+    CHECK(delayed.getPositions()[1].ppq == Catch::Approx(0.02));
+}
+
+TEST_CASE("the tail tells the sources playback has stopped", "[mixdown]")
+{
+    constexpr int blockSize = 480;
+    const auto [rendered, target] = makeSingleNoteSnapshot(0, 480);
+    PositionSource source(0);
+    MixdownRenderer renderer(rendered, 0, 480, 48000.0, blockSize, {{target, &source}});
+
+    renderAll(renderer, blockSize);
+
+    const auto& positions = source.getPositions();
+    REQUIRE(positions.size() > 51);
+    CHECK(positions[49].playing);
+    for (std::size_t block = 50; block < positions.size(); ++block)
+    {
+        CHECK(!positions[block].playing);
+        CHECK(positions[block].ppq == Catch::Approx(1.0));
+    }
 }

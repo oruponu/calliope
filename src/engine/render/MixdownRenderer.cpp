@@ -18,8 +18,9 @@ juce::MidiMessage toMidiMessage(const RenderEvent& event)
 } // namespace
 
 MixdownRenderer::MixdownRenderer(const PlaybackSnapshot& renderedRef, int startTick, int endTick, double sampleRate,
-                                 int blockSize, std::unordered_map<TrackId, RenderSource*> sources)
-    : blockSize(blockSize), scheduler(renderedRef, startTick, endTick, sampleRate), tailTracker(sampleRate),
+                                 int blockSize, std::unordered_map<TrackId, RenderSource*> sources, LoopRange loop)
+    : blockSize(blockSize), scheduler(renderedRef, startTick, endTick, sampleRate),
+      timeline(renderedRef, startTick, endTick, scheduler.getEndSample(), sampleRate, loop), tailTracker(sampleRate),
       mixBuffer(2, blockSize)
 {
     sourceStates.reserve(sources.size());
@@ -58,7 +59,8 @@ int MixdownRenderer::renderNextBlock(juce::AudioBuffer<float>& out)
 
     for (auto& state : sourceStates)
     {
-        state.source->process(state.buffer, state.midi);
+        state.source->process(state.buffer, state.midi,
+                              timeline.positionAt(processingSample - (maxLatencySamples - state.latencySamples)));
         for (int channel = 0; channel < state.mixedChannels; ++channel)
             mixBuffer.addFrom(channel, 0, state.buffer, channel, 0, blockSize);
     }

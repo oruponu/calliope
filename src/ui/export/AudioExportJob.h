@@ -2,6 +2,7 @@
 
 #include "engine/playback/PlaybackSnapshot.h"
 #include "engine/render/MixdownRenderer.h"
+#include "engine/transport/LoopRange.h"
 #include "io/audio/WavFileWriter.h"
 #include "plugin/PluginRenderSource.h"
 #include <functional>
@@ -21,7 +22,7 @@ class AudioExportJob : public juce::ThreadWithProgressWindow
 public:
     AudioExportJob(PlaybackSnapshot snapshotValue,
                    std::unordered_map<TrackId, std::unique_ptr<PluginRenderSource>> sourcesValue, int startTick,
-                   int endTick, double sampleRate, int blockSize,
+                   int endTick, double sampleRate, int blockSize, LoopRange loop,
                    std::unique_ptr<juce::TemporaryFile> temporaryFileValue, std::unique_ptr<WavFileWriter> writerValue,
                    juce::Component& owner, std::function<void(AudioExportResult)> completedCallback);
 
