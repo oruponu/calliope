@@ -420,6 +420,10 @@ std::optional<VstPluginHost::Instance> VstPluginHost::unlinkInstance(TrackId tra
     if (it == instances.end())
         return std::nullopt;
 
+    // Sent while the instance is still reached, so that no note-off is left for a plugin replacing it.
+    if (playbackEngine != nullptr)
+        playbackEngine->releaseActiveNotesOnPlugin(trackId);
+
     const Instance instance = it->second;
     std::lock_guard<std::mutex> lock(liveMutex);
     instances.erase(it);

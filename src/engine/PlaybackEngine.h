@@ -67,6 +67,8 @@ public:
     bool isMetronomeEnabled() const;
 
     void releaseActiveNotesForTrack(TrackId trackId);
+    // Offs the notes sounding on the plugin of pluginTrack, from whichever track they came.
+    void releaseActiveNotesOnPlugin(TrackId pluginTrack);
 
     // The plugin on pluginTrack is a new instrument: playback sends every target on it its entire chased state.
     // Message thread, while paused.

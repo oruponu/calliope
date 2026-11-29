@@ -441,6 +441,41 @@ TEST_CASE("releaseActiveNotesForTrack offs that track's active notes and removes
     CHECK(sink.log[0].ctx.trackId == seq.getTrack(1).getId());
 }
 
+TEST_CASE("releaseActiveNotesOnPlugin offs the active notes sent to that plugin and removes them",
+          "[engine][processor]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    seq.addTrack();
+    seq.addTrack();
+    seq.setTrackOutputDestination(0, MidiTrack::OutputDestination::Plugin);
+    seq.setTrackOutputDestination(1, MidiTrack::OutputDestination::Plugin);
+    seq.setTrackRouteTarget(1, seq.getTrack(0).getId());
+    seq.setTrackRouteTarget(2, seq.getTrack(0).getId());
+    seq.addNote(0, {60, 100, 0, 1000});
+    seq.addNote(1, {64, 100, 0, 1000});
+    seq.addNote(2, {67, 100, 0, 1000});
+    const auto snap = PlaybackSnapshot::build(seq);
+
+    PlaybackProcessor proc;
+    MockListener sink;
+    proc.resetCursors(snap, 0);
+    proc.process(snap, 0, 10, sink);
+    sink.log.clear();
+
+    proc.releaseActiveNotesOnPlugin(seq.getTrack(0).getId(), sink);
+    REQUIRE(sink.log.size() == 2);
+    CHECK(sink.log[0].kind == LoggedCall::NoteOff);
+    CHECK(sink.log[0].note.noteNumber == 60);
+    CHECK(sink.log[1].kind == LoggedCall::NoteOff);
+    CHECK(sink.log[1].note.noteNumber == 64);
+
+    sink.log.clear();
+    proc.sendAllNoteOffs(sink);
+    REQUIRE(sink.log.size() == 1);
+    CHECK(sink.log[0].note.noteNumber == 67);
+}
+
 TEST_CASE("after snapshot swap, already-started note is not retriggered", "[engine][processor]")
 {
     MidiSequence seq;
