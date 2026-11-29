@@ -1,4 +1,5 @@
 #include "device/MidiDeviceOutput.h"
+#include "engine/playback/MidiMessages.h"
 #include "model/track/MidiTrack.h"
 
 namespace
@@ -116,29 +117,7 @@ void MidiDeviceOutput::onMidiEvent(const PlaybackTrackContext& ctx, const MidiEv
     if (ctx.destination != MidiTrack::OutputDestination::MidiDevice)
         return;
 
-    const int ch = ctx.channel;
-    juce::MidiMessage msg;
-
-    switch (event.type)
-    {
-    case MidiEvent::Type::ControlChange:
-        msg = juce::MidiMessage::controllerEvent(ch, event.data1, event.data2);
-        break;
-    case MidiEvent::Type::ProgramChange:
-        msg = juce::MidiMessage::programChange(ch, event.data1);
-        break;
-    case MidiEvent::Type::PitchBend:
-        msg = juce::MidiMessage::pitchWheel(ch, event.data1);
-        break;
-    case MidiEvent::Type::ChannelPressure:
-        msg = juce::MidiMessage::channelPressureChange(ch, event.data1);
-        break;
-    case MidiEvent::Type::KeyPressure:
-        msg = juce::MidiMessage::aftertouchChange(ch, event.data1, event.data2);
-        break;
-    }
-
-    midiOutput->sendMessageNow(msg);
+    midiOutput->sendMessageNow(MidiMessages::event(ctx.channel, event));
 }
 
 void MidiDeviceOutput::sendLive(const PlaybackTrackContext& ctx, const juce::MidiMessage& message)

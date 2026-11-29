@@ -1,5 +1,6 @@
 #include "plugin/VstPluginHost.h"
 #include "engine/PlaybackEngine.h"
+#include "engine/playback/MidiMessages.h"
 #include "model/track/MidiTrack.h"
 #include "plugin/PluginAssignmentCodec.h"
 #include "plugin/PluginSyncPlan.h"
@@ -152,8 +153,7 @@ void VstPluginHost::onNoteOn(const PlaybackTrackContext& ctx, const MidiNote& no
     auto* collector = resolveCollector(ctx);
     if (collector == nullptr)
         return;
-    collector->addMessageToQueue(
-        juce::MidiMessage::noteOn(ctx.channel, note.noteNumber, static_cast<juce::uint8>(note.velocity)));
+    collector->addMessageToQueue(MidiMessages::noteOn(ctx.channel, note));
 }
 
 void VstPluginHost::onNoteOff(const PlaybackTrackContext& ctx, const MidiNote& note)
@@ -161,7 +161,7 @@ void VstPluginHost::onNoteOff(const PlaybackTrackContext& ctx, const MidiNote& n
     auto* collector = resolveCollector(ctx);
     if (collector == nullptr)
         return;
-    collector->addMessageToQueue(juce::MidiMessage::noteOff(ctx.channel, note.noteNumber));
+    collector->addMessageToQueue(MidiMessages::noteOff(ctx.channel, note));
 }
 
 void VstPluginHost::onSysEx(const PlaybackTrackContext& ctx, const SysExEvent& sysEx)
@@ -169,8 +169,7 @@ void VstPluginHost::onSysEx(const PlaybackTrackContext& ctx, const SysExEvent& s
     auto* collector = resolveCollector(ctx);
     if (collector == nullptr)
         return;
-    collector->addMessageToQueue(
-        juce::MidiMessage::createSysExMessage(sysEx.data.data(), static_cast<int>(sysEx.data.size())));
+    collector->addMessageToQueue(MidiMessages::sysEx(sysEx));
 }
 
 void VstPluginHost::onMidiEvent(const PlaybackTrackContext& ctx, const MidiEvent& event)
@@ -179,28 +178,7 @@ void VstPluginHost::onMidiEvent(const PlaybackTrackContext& ctx, const MidiEvent
     if (collector == nullptr)
         return;
 
-    const int ch = ctx.channel;
-    juce::MidiMessage msg;
-    switch (event.type)
-    {
-    case MidiEvent::Type::ControlChange:
-        msg = juce::MidiMessage::controllerEvent(ch, event.data1, event.data2);
-        break;
-    case MidiEvent::Type::ProgramChange:
-        msg = juce::MidiMessage::programChange(ch, event.data1);
-        break;
-    case MidiEvent::Type::PitchBend:
-        msg = juce::MidiMessage::pitchWheel(ch, event.data1);
-        break;
-    case MidiEvent::Type::ChannelPressure:
-        msg = juce::MidiMessage::channelPressureChange(ch, event.data1);
-        break;
-    case MidiEvent::Type::KeyPressure:
-        msg = juce::MidiMessage::aftertouchChange(ch, event.data1, event.data2);
-        break;
-    }
-
-    collector->addMessageToQueue(msg);
+    collector->addMessageToQueue(MidiMessages::event(ctx.channel, event));
 }
 
 void VstPluginHost::sendLive(const PlaybackTrackContext& ctx, const juce::MidiMessage& message)

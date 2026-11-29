@@ -7,6 +7,7 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/chase/ChaseTracker.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/metronome/CountIn.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/metronome/MetronomeClicks.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/playback/MidiMessages.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/playback/PlaybackProcessor.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/playback/PlaybackSnapshot.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/recording/InputQuantize.cpp
@@ -83,6 +84,7 @@ target_sources(CalliopeTests PRIVATE
     engine/metronome/CountInBarsTests.cpp
     engine/metronome/CountInTests.cpp
     engine/metronome/MetronomeClicksTests.cpp
+    engine/playback/MidiMessagesTests.cpp
     engine/playback/PlaybackProcessorTests.cpp
     engine/playback/PlaybackSnapshotTests.cpp
     engine/recording/InputQuantizeTests.cpp
