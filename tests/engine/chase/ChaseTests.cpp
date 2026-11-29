@@ -473,3 +473,55 @@ TEST_CASE("muting the track that gave the pending bank restores the bank of the 
     CHECK(eventsOf(chaseChanges(sentFrom(both), {deviceCh1, otherDeviceCh1}, snapshotOf(remaining, {deviceCh1}),
                                 1000)) == std::vector<MidiEvent>{cc(1000, 0, 1)});
 }
+
+TEST_CASE("a forgotten plugin instrument gets its entire state", "[engine][chase]")
+{
+    const auto played = on(pluginCh1, {pc(0, 5), cc(0, 7, 100)});
+    auto sent = sentFrom(played);
+    std::vector<PlaybackTrackContext> chased{pluginCh1};
+
+    forgetPluginInstrument(sent, chased, TrackId{4});
+
+    CHECK(eventsOf(chaseChanges(sent, chased, snapshotOf(played, {pluginCh1}), 1000)) ==
+          std::vector<MidiEvent>{pc(1000, 5), cc(1000, 7, 100)});
+}
+
+TEST_CASE("a forgotten plugin instrument without a program gets its controllers", "[engine][chase]")
+{
+    const auto played = on(pluginCh1, {cc(0, 7, 100)});
+    auto sent = sentFrom(played);
+    std::vector<PlaybackTrackContext> chased{pluginCh1};
+
+    forgetPluginInstrument(sent, chased, TrackId{4});
+
+    CHECK(eventsOf(chaseChanges(sent, chased, snapshotOf(played, {pluginCh1}), 1000)) ==
+          std::vector<MidiEvent>{cc(1000, 7, 100)});
+}
+
+TEST_CASE("a track routed to a forgotten plugin instrument gets its state", "[engine][chase]")
+{
+    const PlaybackTrackContext routedCh2{TrackId{6}, 2, TrackId{4}, MidiTrack::OutputDestination::Plugin};
+    const auto played = on(routedCh2, {cc(0, 10, 20)});
+    auto sent = sentFrom(played);
+    std::vector<PlaybackTrackContext> chased{pluginCh1, routedCh2};
+
+    forgetPluginInstrument(sent, chased, TrackId{4});
+
+    const auto result = chaseChanges(sent, chased, snapshotOf(played, {pluginCh1, routedCh2}), 1000);
+    REQUIRE(eventsOf(result) == std::vector<MidiEvent>{cc(1000, 10, 20)});
+    CHECK(result[0].ctx == routedCh2);
+}
+
+TEST_CASE("forgetting a plugin instrument leaves the other instruments as sent", "[engine][chase]")
+{
+    auto played = on(deviceCh1, {pc(0, 5), cc(0, 7, 100)});
+    played.push_back({pluginCh1, cc(0, 7, 90)});
+    auto sent = sentFrom(played);
+    std::vector<PlaybackTrackContext> chased{deviceCh1, pluginCh1};
+
+    forgetPluginInstrument(sent, chased, TrackId{4});
+
+    const auto result = chaseChanges(sent, chased, snapshotOf(played, {deviceCh1, pluginCh1}), 1000);
+    REQUIRE(eventsOf(result) == std::vector<MidiEvent>{cc(1000, 7, 90)});
+    CHECK(result[0].ctx == pluginCh1);
+}

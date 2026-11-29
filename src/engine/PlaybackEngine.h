@@ -68,6 +68,10 @@ public:
 
     void releaseActiveNotesForTrack(TrackId trackId);
 
+    // The plugin on pluginTrack is a new instrument: playback sends every target on it its entire chased state.
+    // Message thread, while paused.
+    void resendChaseToPlugin(TrackId pluginTrack);
+
     bool isPaused() const;
 
     // Read on the timer thread, so replace or clear it only while playback is stopped, and keep it alive until it

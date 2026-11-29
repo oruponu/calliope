@@ -3,6 +3,7 @@
 #include "model/chase/ChaseScan.h"
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -115,4 +116,12 @@ std::vector<ScheduledEvent> chaseChanges(const ChaseTracker& sent, const std::ve
             events.push_back({now->ctx, event});
     }
     return events;
+}
+
+void forgetPluginInstrument(ChaseTracker& sent, std::vector<PlaybackTrackContext>& chased, TrackId pluginTrack)
+{
+    sent.forgetPlugin(pluginTrack);
+    std::erase_if(
+        chased, [&](const PlaybackTrackContext& ctx)
+        { return ctx.destination == MidiTrack::OutputDestination::Plugin && ctx.routeTarget == pluginTrack; });
 }
