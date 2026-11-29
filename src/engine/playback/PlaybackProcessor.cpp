@@ -86,9 +86,22 @@ void PlaybackProcessor::sendAllNoteOffs(PlaybackListener& sink)
 
 void PlaybackProcessor::releaseActiveNotesForTrack(TrackId trackId, PlaybackListener& sink)
 {
+    releaseActiveNotesWhere([&](const PlaybackTrackContext& ctx) { return ctx.trackId == trackId; }, sink);
+}
+
+void PlaybackProcessor::releaseActiveNotesOnPlugin(TrackId pluginTrack, PlaybackListener& sink)
+{
+    releaseActiveNotesWhere(
+        [&](const PlaybackTrackContext& ctx)
+        { return ctx.destination == MidiTrack::OutputDestination::Plugin && ctx.routeTarget == pluginTrack; }, sink);
+}
+
+template <class Predicate>
+void PlaybackProcessor::releaseActiveNotesWhere(Predicate shouldRelease, PlaybackListener& sink)
+{
     std::lock_guard<std::mutex> lock(activeNotesMutex);
     auto it = std::stable_partition(activeNotes.begin(), activeNotes.end(),
-                                    [&](const ScheduledNote& a) { return a.ctx.trackId != trackId; });
+                                    [&](const ScheduledNote& a) { return !shouldRelease(a.ctx); });
     for (auto i = it; i != activeNotes.end(); ++i)
         sink.onNoteOff(i->ctx, i->note);
     activeNotes.erase(it, activeNotes.end());

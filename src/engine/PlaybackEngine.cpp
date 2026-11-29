@@ -319,6 +319,12 @@ void PlaybackEngine::releaseActiveNotesForTrack(TrackId trackId)
     processor.releaseActiveNotesForTrack(trackId, sink);
 }
 
+void PlaybackEngine::releaseActiveNotesOnPlugin(TrackId pluginTrack)
+{
+    FanOut sink(listeners);
+    processor.releaseActiveNotesOnPlugin(pluginTrack, sink);
+}
+
 void PlaybackEngine::resendChaseToPlugin(TrackId pluginTrack)
 {
     jassert(isPaused());
