@@ -29,6 +29,11 @@ Section sectionAt(const std::vector<TimeSignatureChange>& timeSignatures, int ti
 }
 } // namespace
 
+TimeSignatureChange timeSignatureAt(const std::vector<TimeSignatureChange>& timeSignatures, int tick)
+{
+    return sectionAt(timeSignatures, tick).signature;
+}
+
 int barStartAtOrBefore(const std::vector<TimeSignatureChange>& timeSignatures, int ticksPerQuarterNote, int tick)
 {
     const auto [signature, sectionStart] = sectionAt(timeSignatures, tick);

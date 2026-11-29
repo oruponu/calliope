@@ -2,7 +2,15 @@
 #include <algorithm>
 #include <cmath>
 
-ClockPosition locate(const PlaybackClock& clock, double timeMs)
+namespace
+{
+struct Located
+{
+    int pass;
+    double tick;
+};
+
+Located locateExact(const PlaybackClock& clock, double timeMs)
 {
     double tick = clock.tick + (timeMs - clock.timeMs) * clock.ticksPerMs;
     int pass = clock.pass;
@@ -27,5 +35,17 @@ ClockPosition locate(const PlaybackClock& clock, double timeMs)
             tick = clock.passStartTick;
         }
     }
-    return {pass, std::max(0, static_cast<int>(std::floor(tick)))};
+    return {pass, std::max(0.0, tick)};
+}
+} // namespace
+
+ClockPosition locate(const PlaybackClock& clock, double timeMs)
+{
+    const auto [pass, tick] = locateExact(clock, timeMs);
+    return {pass, static_cast<int>(std::floor(tick))};
+}
+
+double locateTick(const PlaybackClock& clock, double timeMs)
+{
+    return locateExact(clock, timeMs).tick;
 }
