@@ -15,6 +15,9 @@ void show(juce::ApplicationCommandManager& commandManager, juce::Point<int> scre
     deleteItem.action = std::move(deleteNotes);
     menu.addItem(std::move(deleteItem));
 
+    menu.addSeparator();
+    menu.addCommandItem(&commandManager, AppCommands::quantizeNotes);
+
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({screenPosition.x, screenPosition.y, 1, 1}));
 }
 } // namespace NoteContextMenu

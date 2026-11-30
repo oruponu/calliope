@@ -9,12 +9,20 @@ PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommand
 {
     pianoRoll.onNoteMenuRequested = [this](juce::Point<int> screenPosition)
     {
-        NoteContextMenu::show(commandManager, screenPosition,
-                              [safe = juce::Component::SafePointer<PianoRollPanel>(this)]()
-                              {
-                                  if (safe != nullptr)
-                                      safe->pianoRoll.deleteSelectedNotes();
-                              });
+        // The focus moves to the piano roll before the main component hears of it, and command items take their
+        // enabled state when added, so build the menu after that news.
+        juce::MessageManager::callAsync(
+            [safe = juce::Component::SafePointer<PianoRollPanel>(this), screenPosition]()
+            {
+                if (safe == nullptr)
+                    return;
+                NoteContextMenu::show(safe->commandManager, screenPosition,
+                                      [safe]()
+                                      {
+                                          if (safe != nullptr)
+                                              safe->pianoRoll.deleteSelectedNotes();
+                                      });
+            });
     };
 
     pianoRoll.onScrollToNote = [this](int startTick, int noteNumber) { scrollNoteIntoView(startTick, noteNumber); };
