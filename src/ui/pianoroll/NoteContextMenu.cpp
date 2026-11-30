@@ -1,10 +1,14 @@
 #include "ui/pianoroll/NoteContextMenu.h"
+#include "ui/commands/AppCommands.h"
 
 namespace NoteContextMenu
 {
-void show(juce::Point<int> screenPosition, std::function<void()> deleteNotes)
+void show(juce::ApplicationCommandManager& commandManager, juce::Point<int> screenPosition,
+          std::function<void()> deleteNotes)
 {
     juce::PopupMenu menu;
+    menu.addCommandItem(&commandManager, AppCommands::cut);
+    menu.addCommandItem(&commandManager, AppCommands::copy);
 
     juce::PopupMenu::Item deleteItem("Delete");
     deleteItem.shortcutKeyDescription = "Del";

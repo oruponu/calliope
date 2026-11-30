@@ -4,12 +4,12 @@
 #include <algorithm>
 #include <cmath>
 
-PianoRollPanel::PianoRollPanel(UndoHistory& historyRef)
-    : pianoRoll(historyRef, clipboard), controllerLane(historyRef, clipboard)
+PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommandManager& commandManagerRef)
+    : commandManager(commandManagerRef), pianoRoll(historyRef, clipboard), controllerLane(historyRef, clipboard)
 {
     pianoRoll.onNoteMenuRequested = [this](juce::Point<int> screenPosition)
     {
-        NoteContextMenu::show(screenPosition,
+        NoteContextMenu::show(commandManager, screenPosition,
                               [safe = juce::Component::SafePointer<PianoRollPanel>(this)]()
                               {
                                   if (safe != nullptr)

@@ -83,7 +83,7 @@ private:
 
     TransportBarComponent transportBar{document, audio.getPlaybackEngine()};
 
-    PianoRollPanel pianoRollPanel{document.getHistory()};
+    PianoRollPanel pianoRollPanel{document.getHistory(), commandManager};
     TrackListPanel trackListPanel;
     TrackListActions trackListActions{trackListPanel.getTrackList(), document, audio.getPlaybackEngine()};
     MidiThruSync midiThruSync{document.getSequence(), audio.getMidiThru(),
