@@ -1,4 +1,5 @@
 #include "ui/pianoroll/PianoRollPanel.h"
+#include "ui/pianoroll/NoteContextMenu.h"
 #include "ui/widgets/PassFocusUpTraverser.h"
 #include <algorithm>
 #include <cmath>
@@ -6,6 +7,16 @@
 PianoRollPanel::PianoRollPanel(UndoHistory& historyRef)
     : pianoRoll(historyRef, clipboard), controllerLane(historyRef, clipboard)
 {
+    pianoRoll.onNoteMenuRequested = [this](juce::Point<int> screenPosition)
+    {
+        NoteContextMenu::show(screenPosition,
+                              [safe = juce::Component::SafePointer<PianoRollPanel>(this)]()
+                              {
+                                  if (safe != nullptr)
+                                      safe->pianoRoll.deleteSelectedNotes();
+                              });
+    };
+
     pianoRoll.onScrollToNote = [this](int startTick, int noteNumber) { scrollNoteIntoView(startTick, noteNumber); };
     pianoRoll.onScrollVertical = [this](int deltaY) { scrollViewVertically(deltaY); };
     pianoRoll.onScrollHorizontal = [this](int deltaX) { scrollViewHorizontally(deltaX); };
