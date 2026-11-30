@@ -16,7 +16,7 @@
 class PianoRollPanel : public juce::Component
 {
 public:
-    explicit PianoRollPanel(UndoHistory& history);
+    PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommandManager& commandManagerRef);
 
     void setSequence(MidiSequence* sequence);
     void setSelectedTracks(int activeIndex, const std::set<int>& selected);
@@ -79,6 +79,7 @@ private:
     void zoomVertical(float factor, int anchorYInViewport);
     bool selectAllTakesControllerPoints() const;
 
+    juce::ApplicationCommandManager& commandManager;
     PianoRollToolBar toolBar;
     // Shared by the piano roll and the controller lane, so one copy replaces the other's.
     EditClipboard clipboard;
