@@ -167,6 +167,7 @@ target_sources(CalliopeTests PRIVATE
     ui/pianoroll/DragValueTipTests.cpp
     ui/pianoroll/EditClipboardTests.cpp
     ui/pianoroll/GridItemIdsTests.cpp
+    ui/pianoroll/NoteMenuSelectionTests.cpp
     ui/pianoroll/ProgramBrowserStateTests.cpp
     ui/pianoroll/TimelineGeometryTests.cpp
     ui/pianoroll/VelocityBarGrabTests.cpp

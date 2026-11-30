@@ -4,6 +4,7 @@
 #include "edit/event/NoteQuantize.h"
 #include "model/notation/NoteName.h"
 #include "ui/pianoroll/GridLineColours.h"
+#include "ui/pianoroll/NoteMenuSelection.h"
 #include "ui/theme/TrackColours.h"
 #include "undo/event/MultiNoteAddAction.h"
 #include "undo/event/NoteAddAction.h"
@@ -794,25 +795,43 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
         return;
     }
 
+    auto hit = hitTestNote(e.x, e.y);
+    if (e.mods.isPopupMenu())
+    {
+        if (hit.isValid())
+        {
+            clearTempoSelection();
+            clearTimeSignatureSelection();
+            clearKeySignatureSelection();
+            clearChordSelection();
+            auto selection = NoteMenuSelection::afterRightClick(selectedNotes, hit);
+            if (selection != selectedNotes)
+            {
+                selectedNotes = std::move(selection);
+                repaint();
+                if (onNoteSelectionChanged)
+                    onNoteSelectionChanged(selectedNotes);
+            }
+            if (onNoteMenuRequested)
+                onNoteMenuRequested(e.getScreenPosition());
+        }
+        return;
+    }
+
     clearTempoSelection();
     clearTimeSignatureSelection();
     clearKeySignatureSelection();
     clearChordSelection();
 
-    auto hit = hitTestNote(e.x, e.y);
-
     if (editMode == EditMode::Edit)
     {
         if (hit.isValid())
         {
-            if (!e.mods.isRightButtonDown())
+            auto edge = edgeAt(e.x, noteAt(hit));
+            if (edge != ResizeEdge::None)
             {
-                auto edge = edgeAt(e.x, noteAt(hit));
-                if (edge != ResizeEdge::None)
-                {
-                    beginResize(hit, edge);
-                    return;
-                }
+                beginResize(hit, edge);
+                return;
             }
 
             selectedNote = {};
@@ -823,9 +842,6 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
                 onNoteSelectionChanged(selectedNotes);
             return;
         }
-
-        if (e.mods.isRightButtonDown())
-            return;
 
         int tick = snapGrid(e.mods).floor(xToTick(e.x));
         int noteNum = yToNote(e.y);
@@ -847,21 +863,6 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
     }
     else // Select mode
     {
-        if (e.mods.isRightButtonDown())
-        {
-            if (!selectedNotes.empty())
-            {
-                const auto deleted = selectedNotes;
-                selectedNote = {};
-                selectedNotes.clear();
-                noteEdits().remove(deleted, "Delete Notes");
-                repaint();
-                if (onNoteSelectionChanged)
-                    onNoteSelectionChanged(selectedNotes);
-            }
-            return;
-        }
-
         if (hit.isValid())
         {
             const auto edge = edgeAt(e.x, noteAt(hit));
