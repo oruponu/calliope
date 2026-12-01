@@ -72,6 +72,7 @@ public:
     void showAndSelectPoints(const ControllerKind& kind, std::set<int> eventIndices);
     void copySelectedPoints();
     void cutSelectedPoints();
+    void deleteSelectedPoints();
     // Whether the clipboard's points can go into the shown controller: only the event type must match, so control
     // change points go into any control change number.
     bool canPastePoints() const;

@@ -17,11 +17,11 @@ PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommand
             {
                 if (safe == nullptr)
                     return;
-                NoteContextMenu::show(safe->commandManager, screenPosition,
+                NoteContextMenu::show(safe->commandManager, screenPosition, safe->canCutOrCopy(),
                                       [safe]()
                                       {
                                           if (safe != nullptr)
-                                              safe->pianoRoll.deleteSelectedNotes();
+                                              safe->deleteSelection();
                                       });
             });
     };
@@ -31,8 +31,14 @@ PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommand
         juce::MessageManager::callAsync(
             [safe = juce::Component::SafePointer<PianoRollPanel>(this), screenPosition]()
             {
-                if (safe != nullptr)
-                    EmptyAreaContextMenu::show(safe->commandManager, screenPosition);
+                if (safe == nullptr)
+                    return;
+                EmptyAreaContextMenu::show(safe->commandManager, screenPosition, safe->canCutOrCopy(),
+                                           [safe]()
+                                           {
+                                               if (safe != nullptr)
+                                                   safe->deleteSelection();
+                                           });
             });
     };
 
@@ -270,6 +276,14 @@ void PianoRollPanel::cut()
         controllerLane.cutSelectedPoints();
     else
         pianoRoll.cutSelection();
+}
+
+void PianoRollPanel::deleteSelection()
+{
+    if (controllerLane.hasPointSelection())
+        controllerLane.deleteSelectedPoints();
+    else
+        pianoRoll.deleteSelection();
 }
 
 void PianoRollPanel::copy()

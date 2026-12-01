@@ -38,6 +38,7 @@ public:
     bool hasSelectedNotes() const;
     bool hasNotesInActiveTrack() const;
     void cut();
+    void deleteSelection();
     void copy();
     void paste(int tick);
     void selectAll();

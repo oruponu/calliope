@@ -5,6 +5,6 @@
 
 namespace NoteContextMenu
 {
-void show(juce::ApplicationCommandManager& commandManager, juce::Point<int> screenPosition,
-          std::function<void()> deleteNotes);
+void show(juce::ApplicationCommandManager& commandManager, juce::Point<int> screenPosition, bool canDelete,
+          std::function<void()> deleteSelection);
 } // namespace NoteContextMenu

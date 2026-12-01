@@ -71,6 +71,9 @@ public:
     void clearSelection();
     int getActiveTrackIndex() const;
 
+    // Deletes the first selection found among the tempo, time signature, key and chord strips, otherwise the notes.
+    // Returns whether anything was selected.
+    bool deleteSelection();
     void deleteSelectedNotes();
     void copySelectedNotes();
     void cutSelectedNotes();

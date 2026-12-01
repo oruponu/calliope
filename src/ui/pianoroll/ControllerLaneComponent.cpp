@@ -1643,6 +1643,16 @@ void ControllerLaneComponent::cutSelectedPoints()
     applyPointEdit(showsProgramChange() ? "Cut Program Changes" : "Cut Controller Points", events, result);
 }
 
+void ControllerLaneComponent::deleteSelectedPoints()
+{
+    if (!hasPointSelection())
+        return;
+    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto result = showsProgramChange() ? ProgramChangeEdits::remove(events, pointSelection.indices())
+                                             : ControllerPointEdits::remove(events, pointSelection.indices());
+    applyPointEdit(showsProgramChange() ? "Delete Program Changes" : "Delete Controller Points", events, result);
+}
+
 bool ControllerLaneComponent::canPastePoints() const
 {
     const auto kind = editedKind();
@@ -1671,11 +1681,8 @@ bool ControllerLaneComponent::keyPressed(const juce::KeyPress& key)
 {
     if (key != juce::KeyPress::deleteKey && key != juce::KeyPress::backspaceKey)
         return false;
-    if (!editedKind() || !hasActiveTrack() || pointSelection.isEmpty())
+    if (!hasPointSelection())
         return false;
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
-    const auto result = showsProgramChange() ? ProgramChangeEdits::remove(events, pointSelection.indices())
-                                             : ControllerPointEdits::remove(events, pointSelection.indices());
-    applyPointEdit(showsProgramChange() ? "Delete Program Changes" : "Delete Controller Points", events, result);
+    deleteSelectedPoints();
     return true;
 }
