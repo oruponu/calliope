@@ -319,6 +319,34 @@ int PianoRollComponent::getActiveTrackIndex() const
     return activeTrackIndex;
 }
 
+bool PianoRollComponent::deleteSelection()
+{
+    if (tempoStrip.hasSelection())
+    {
+        deleteSelectedTempoPoints();
+        return true;
+    }
+    if (timeSigStrip.hasSelection())
+    {
+        deleteSelectedTimeSignatures();
+        return true;
+    }
+    if (keyStrip.hasSelection())
+    {
+        deleteSelectedKeySignatures();
+        return true;
+    }
+    if (chordStrip.hasSelection())
+    {
+        deleteSelectedChords();
+        return true;
+    }
+    if (selectedNotes.empty())
+        return false;
+    deleteSelectedNotes();
+    return true;
+}
+
 void PianoRollComponent::deleteSelectedNotes()
 {
     if (!sequence || selectedNotes.empty())
@@ -1166,32 +1194,7 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
     }
 
     if (key == juce::KeyPress::backspaceKey || key == juce::KeyPress::deleteKey)
-    {
-        if (tempoStrip.hasSelection())
-        {
-            deleteSelectedTempoPoints();
-            return true;
-        }
-        if (timeSigStrip.hasSelection())
-        {
-            deleteSelectedTimeSignatures();
-            return true;
-        }
-        if (keyStrip.hasSelection())
-        {
-            deleteSelectedKeySignatures();
-            return true;
-        }
-        if (chordStrip.hasSelection())
-        {
-            deleteSelectedChords();
-            return true;
-        }
-        if (selectedNotes.empty())
-            return false;
-        deleteSelectedNotes();
-        return true;
-    }
+        return deleteSelection();
 
     if (key.getModifiers().isCommandDown())
     {
