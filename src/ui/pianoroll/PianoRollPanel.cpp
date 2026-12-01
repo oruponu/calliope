@@ -1,4 +1,5 @@
 #include "ui/pianoroll/PianoRollPanel.h"
+#include "ui/pianoroll/EmptyAreaContextMenu.h"
 #include "ui/pianoroll/NoteContextMenu.h"
 #include "ui/widgets/PassFocusUpTraverser.h"
 #include <algorithm>
@@ -24,6 +25,8 @@ PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommand
                                       });
             });
     };
+    pianoRoll.onEmptyAreaMenuRequested = [this](juce::Point<int> screenPosition)
+    { EmptyAreaContextMenu::show(commandManager, screenPosition); };
 
     pianoRoll.onScrollToNote = [this](int startTick, int noteNumber) { scrollNoteIntoView(startTick, noteNumber); };
     pianoRoll.onScrollVertical = [this](int deltaY) { scrollViewVertically(deltaY); };
