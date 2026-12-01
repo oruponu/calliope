@@ -9,6 +9,8 @@ void show(juce::ApplicationCommandManager& commandManager, juce::Point<int> scre
     menu.addCommandItem(&commandManager, AppCommands::cut);
     menu.addCommandItem(&commandManager, AppCommands::copy);
     menu.addCommandItem(&commandManager, AppCommands::paste);
+    menu.addSeparator();
+    menu.addCommandItem(&commandManager, AppCommands::selectAll);
 
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({screenPosition.x, screenPosition.y, 1, 1}));
 }

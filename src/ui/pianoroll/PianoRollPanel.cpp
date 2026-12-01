@@ -26,7 +26,15 @@ PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommand
             });
     };
     pianoRoll.onEmptyAreaMenuRequested = [this](juce::Point<int> screenPosition)
-    { EmptyAreaContextMenu::show(commandManager, screenPosition); };
+    {
+        // Deferred for the same reason as the note menu.
+        juce::MessageManager::callAsync(
+            [safe = juce::Component::SafePointer<PianoRollPanel>(this), screenPosition]()
+            {
+                if (safe != nullptr)
+                    EmptyAreaContextMenu::show(safe->commandManager, screenPosition);
+            });
+    };
 
     pianoRoll.onScrollToNote = [this](int startTick, int noteNumber) { scrollNoteIntoView(startTick, noteNumber); };
     pianoRoll.onScrollVertical = [this](int deltaY) { scrollViewVertically(deltaY); };
