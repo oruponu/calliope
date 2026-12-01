@@ -815,6 +815,10 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
             if (onNoteMenuRequested)
                 onNoteMenuRequested(e.getScreenPosition());
         }
+        else if (onEmptyAreaMenuRequested)
+        {
+            onEmptyAreaMenuRequested(e.getScreenPosition());
+        }
         return;
     }
 

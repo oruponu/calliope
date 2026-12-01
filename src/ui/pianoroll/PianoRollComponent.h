@@ -58,6 +58,7 @@ public:
     // Called when a timeline strip item or, through setSelectedNotes, a note becomes selected.
     std::function<void()> onSelectionTaken;
     std::function<void(juce::Point<int> screenPosition)> onNoteMenuRequested;
+    std::function<void(juce::Point<int> screenPosition)> onEmptyAreaMenuRequested;
     std::function<void(int startTick, int noteNumber)> onScrollToNote;
     std::function<void(int deltaY)> onScrollVertical;
     std::function<void(int deltaX)> onScrollHorizontal;

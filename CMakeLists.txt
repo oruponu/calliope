@@ -149,6 +149,7 @@ target_sources(Calliope PRIVATE
     src/ui/pianoroll/ControllerLaneComponent.cpp
     src/ui/pianoroll/ControllerValueEditor.cpp
     src/ui/pianoroll/DragValueTipPainter.cpp
+    src/ui/pianoroll/EmptyAreaContextMenu.cpp
     src/ui/pianoroll/NoteContextMenu.cpp
     src/ui/pianoroll/PianoRollComponent.cpp
     src/ui/pianoroll/PianoRollPanel.cpp
