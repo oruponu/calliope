@@ -46,7 +46,8 @@ void AppCommands::getAllCommands(juce::Array<juce::CommandID>& commands)
                        insertSilence,
                        deleteTime,
                        transposeNotes,
-                       changeNoteVelocity});
+                       changeNoteVelocity,
+                       changeNoteLength});
 }
 
 void AppCommands::getCommandInfo(juce::CommandID commandID, juce::ApplicationCommandInfo& result)
@@ -221,6 +222,9 @@ void AppCommands::getCommandInfo(juce::CommandID commandID, juce::ApplicationCom
         break;
     case changeNoteVelocity:
         result.setInfo("Velocity...", "", "Event", 0);
+        break;
+    case changeNoteLength:
+        result.setInfo("Length...", "", "Event", 0);
         break;
     default:
         break;

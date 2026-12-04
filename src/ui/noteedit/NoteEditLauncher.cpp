@@ -1,9 +1,12 @@
 #include "ui/noteedit/NoteEditLauncher.h"
 #include "document/Document.h"
+#include "edit/event/LengthEditMode.h"
+#include "edit/event/NoteLengthEdit.h"
 #include "edit/event/NoteTranspose.h"
 #include "edit/event/NoteVelocityEdit.h"
 #include "edit/event/VelocityEditMode.h"
 #include "ui/noteedit/NoteEditDialog.h"
+#include "ui/noteedit/NoteLengthPresets.h"
 #include "ui/pianoroll/PianoRollPanel.h"
 
 NoteEditLauncher::NoteEditLauncher(PianoRollPanel& pianoRollRef, const Document& documentRef,
@@ -47,6 +50,36 @@ void NoteEditLauncher::changeVelocity()
                                         choice.values[choice.mode]);
             pianoRoll.applyNoteEdits(edits, edits.size() > 1 ? "Change Velocities" : "Change Velocity");
             velocityChoice = choice;
+            return std::nullopt;
+        },
+        dialogOwner);
+}
+
+void NoteEditLauncher::changeLength()
+{
+    const int ppq = document.getSequence().getTimeline().getTicksPerQuarterNote();
+    const int maximum = ppq * 4;
+    const NoteEditDialogSetup setup{"Length",
+                                    {{"Set to", "Ticks", 1, maximum, "", false, true},
+                                     {"Add", "Ticks", 1, maximum, "", false, true},
+                                     {"Subtract", "Ticks", 1, maximum, "", false, true},
+                                     {"Scale", "Scale", 1, 500, "%"}},
+                                    {{"1/32", [ppq](int) { return NoteLengthPresets::ticks(ppq, 32); }},
+                                     {"1/16", [ppq](int) { return NoteLengthPresets::ticks(ppq, 16); }},
+                                     {"1/8", [ppq](int) { return NoteLengthPresets::ticks(ppq, 8); }},
+                                     {"1/4", [ppq](int) { return NoteLengthPresets::ticks(ppq, 4); }},
+                                     {"1/2", [ppq](int) { return NoteLengthPresets::ticks(ppq, 2); }}}};
+    NoteEditDialog::launch(
+        setup,
+        lengthChoice.value_or(NoteEditChoice{0,
+                                             {NoteLengthPresets::ticks(ppq, 8), NoteLengthPresets::ticks(ppq, 16),
+                                              NoteLengthPresets::ticks(ppq, 16), 100}}),
+        [this](const NoteEditChoice& choice) -> std::optional<juce::String>
+        {
+            auto edits = NoteLengthEdit::edits(pianoRoll.selectedEditableNotes(),
+                                               static_cast<LengthEditMode>(choice.mode), choice.values[choice.mode]);
+            pianoRoll.applyNoteEdits(edits, edits.size() > 1 ? "Change Lengths" : "Change Length");
+            lengthChoice = choice;
             return std::nullopt;
         },
         dialogOwner);
