@@ -1,8 +1,8 @@
 #pragma once
 
 #include "ui/eventlist/EditorExit.h"
-#include "ui/eventlist/FieldTextEditor.h"
 #include "ui/eventlist/ValueFormat.h"
+#include "ui/widgets/FieldTextEditor.h"
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 
