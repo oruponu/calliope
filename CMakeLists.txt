@@ -42,6 +42,7 @@ add_library(CalliopeEdit STATIC
     src/edit/controller/ProgramChangeEdits.cpp
     src/edit/event/NoteEdits.cpp
     src/edit/event/NoteQuantize.cpp
+    src/edit/event/NoteTranspose.cpp
     src/edit/harmony/ChordTrackEdits.cpp
     src/edit/harmony/KeySignatureEdits.cpp
     src/edit/time/DeleteTime.cpp
@@ -146,6 +147,9 @@ target_sources(Calliope PRIVATE
     src/ui/file/FileOperations.cpp
     src/ui/file/RecoveryController.cpp
     src/ui/menu/MainMenuModel.cpp
+    src/ui/noteedit/NoteEditDialog.cpp
+    src/ui/noteedit/NoteEditLauncher.cpp
+    src/ui/noteedit/NoteEditValueText.cpp
     src/ui/pianoroll/ControllerLaneComponent.cpp
     src/ui/pianoroll/ControllerValueEditor.cpp
     src/ui/pianoroll/DragValueTipPainter.cpp

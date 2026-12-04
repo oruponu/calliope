@@ -49,7 +49,8 @@ struct AppCommands
         toggleCountIn,
         showMetronomeSettings,
         insertSilence,
-        deleteTime
+        deleteTime,
+        transposeNotes
     };
 
     static void getAllCommands(juce::Array<juce::CommandID>& commands);

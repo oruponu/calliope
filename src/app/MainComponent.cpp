@@ -275,6 +275,7 @@ void MainComponent::getCommandInfo(juce::CommandID commandID, juce::ApplicationC
     case AppCommands::moveNotesUp:
     case AppCommands::moveNotesDown:
     case AppCommands::quantizeNotes:
+    case AppCommands::transposeNotes:
         result.setActive(focusedPanel == FocusPanel::PianoRoll && pianoRollPanel.hasSelectedNotes());
         break;
     case AppCommands::moveSelectionPrev:
@@ -445,6 +446,10 @@ bool MainComponent::perform(const InvocationInfo& info)
     case AppCommands::quantizeNotes:
         if (focusedPanel == FocusPanel::PianoRoll)
             pianoRollPanel.quantizeSelectedNotes();
+        return true;
+    case AppCommands::transposeNotes:
+        if (focusedPanel == FocusPanel::PianoRoll)
+            noteEditLauncher.transpose();
         return true;
     case AppCommands::toggleInputQuantize:
         toggleInputQuantize();

@@ -546,19 +546,28 @@ NoteRef PianoRollComponent::selectionAnchor() const
 
 void PianoRollComponent::quantizeSelectedNotes()
 {
-    if (!sequence || selectedNotes.empty())
-        return;
+    const auto edits = NoteQuantize::startsToGrid(selectedEditableNotes(), timelineGrid());
+    applyNoteEdits(edits, edits.size() > 1 ? "Quantize Notes" : "Quantize Note");
+}
+
+std::vector<std::pair<NoteRef, MidiNote>> PianoRollComponent::selectedEditableNotes() const
+{
+    std::vector<std::pair<NoteRef, MidiNote>> selected;
+    if (!sequence)
+        return selected;
 
     const auto notes = editableNotes();
-    std::vector<std::pair<NoteRef, MidiNote>> selected;
     for (const auto& ref : selectedNotes)
         if (const auto note = notes.find(ref))
             selected.emplace_back(ref, *note);
+    return selected;
+}
 
-    const auto edits = NoteQuantize::startsToGrid(selected, timelineGrid());
+void PianoRollComponent::applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName)
+{
     if (edits.empty())
         return;
-    noteEdits().apply(edits, edits.size() > 1 ? "Quantize Notes" : "Quantize Note");
+    noteEdits().apply(edits, transactionName);
     repaint();
 }
 

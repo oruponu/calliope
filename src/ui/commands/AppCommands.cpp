@@ -44,7 +44,8 @@ void AppCommands::getAllCommands(juce::Array<juce::CommandID>& commands)
                        toggleCountIn,
                        showMetronomeSettings,
                        insertSilence,
-                       deleteTime});
+                       deleteTime,
+                       transposeNotes});
 }
 
 void AppCommands::getCommandInfo(juce::CommandID commandID, juce::ApplicationCommandInfo& result)
@@ -213,6 +214,9 @@ void AppCommands::getCommandInfo(juce::CommandID commandID, juce::ApplicationCom
         break;
     case deleteTime:
         result.setInfo("Delete Time...", "", "Edit", 0);
+        break;
+    case transposeNotes:
+        result.setInfo("Transpose...", "", "Event", 0);
         break;
     default:
         break;
