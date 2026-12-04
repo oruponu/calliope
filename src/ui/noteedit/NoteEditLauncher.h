@@ -15,6 +15,7 @@ public:
 
     void transpose();
     void changeVelocity();
+    void changeLength();
 
 private:
     PianoRollPanel& pianoRoll;
@@ -22,6 +23,7 @@ private:
     juce::Component& dialogOwner;
     std::optional<NoteEditChoice> transposeChoice;
     std::optional<NoteEditChoice> velocityChoice;
+    std::optional<NoteEditChoice> lengthChoice;
 
     JUCE_DECLARE_NON_COPYABLE(NoteEditLauncher)
 };

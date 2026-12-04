@@ -41,6 +41,7 @@ add_library(CalliopeEdit STATIC
     src/edit/controller/ControllerPointEdits.cpp
     src/edit/controller/ProgramChangeEdits.cpp
     src/edit/event/NoteEdits.cpp
+    src/edit/event/NoteLengthEdit.cpp
     src/edit/event/NoteQuantize.cpp
     src/edit/event/NoteTranspose.cpp
     src/edit/event/NoteVelocityEdit.cpp
@@ -151,6 +152,7 @@ target_sources(Calliope PRIVATE
     src/ui/noteedit/NoteEditDialog.cpp
     src/ui/noteedit/NoteEditLauncher.cpp
     src/ui/noteedit/NoteEditValueText.cpp
+    src/ui/noteedit/NoteLengthPresets.cpp
     src/ui/pianoroll/ControllerLaneComponent.cpp
     src/ui/pianoroll/ControllerValueEditor.cpp
     src/ui/pianoroll/DragValueTipPainter.cpp
