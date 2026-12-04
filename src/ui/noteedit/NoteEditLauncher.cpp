@@ -18,10 +18,10 @@ NoteEditLauncher::NoteEditLauncher(PianoRollPanel& pianoRollRef, const Document&
 void NoteEditLauncher::transpose()
 {
     const NoteEditDialogSetup setup{"Transpose",
-                                    {{"", "Semitones", -64, 64, "", true, true}},
+                                    {{"", "Semitones", -64, 64, 0, "", true, true}},
                                     {{"-Oct", [](int) { return -12; }}, {"+Oct", [](int) { return 12; }}}};
     NoteEditDialog::launch(
-        setup, transposeChoice.value_or(NoteEditChoice{0, {0}}),
+        setup, transposeChoice.value_or(setup.defaultChoice()),
         [this](const NoteEditChoice& choice) -> std::optional<juce::String>
         {
             auto edits = NoteTranspose::bySemitones(pianoRoll.selectedEditableNotes(), choice.values[0]);
@@ -37,12 +37,13 @@ void NoteEditLauncher::transpose()
 
 void NoteEditLauncher::changeVelocity()
 {
-    const NoteEditDialogSetup setup{
-        "Velocity",
-        {{"Set to", "Value", 1, 127, ""}, {"Add", "Value", -127, 127, "", true}, {"Scale", "Value", 1, 200, "%"}},
-        {}};
+    const NoteEditDialogSetup setup{"Velocity",
+                                    {{"Set to", "Value", 1, 127, 100, ""},
+                                     {"Add", "Value", -127, 127, 0, "", true},
+                                     {"Scale", "Value", 1, 200, 100, "%"}},
+                                    {}};
     NoteEditDialog::launch(
-        setup, velocityChoice.value_or(NoteEditChoice{0, {100, 0, 100}}),
+        setup, velocityChoice.value_or(setup.defaultChoice()),
         [this](const NoteEditChoice& choice) -> std::optional<juce::String>
         {
             auto edits =
@@ -59,21 +60,19 @@ void NoteEditLauncher::changeLength()
 {
     const int ppq = document.getSequence().getTimeline().getTicksPerQuarterNote();
     const int maximum = ppq * 4;
-    const NoteEditDialogSetup setup{"Length",
-                                    {{"Set to", "Ticks", 1, maximum, "", false, true},
-                                     {"Add", "Ticks", 1, maximum, "", false, true},
-                                     {"Subtract", "Ticks", 1, maximum, "", false, true},
-                                     {"Scale", "Scale", 1, 500, "%"}},
-                                    {{"1/32", [ppq](int) { return NoteLengthPresets::ticks(ppq, 32); }},
-                                     {"1/16", [ppq](int) { return NoteLengthPresets::ticks(ppq, 16); }},
-                                     {"1/8", [ppq](int) { return NoteLengthPresets::ticks(ppq, 8); }},
-                                     {"1/4", [ppq](int) { return NoteLengthPresets::ticks(ppq, 4); }},
-                                     {"1/2", [ppq](int) { return NoteLengthPresets::ticks(ppq, 2); }}}};
+    const NoteEditDialogSetup setup{
+        "Length",
+        {{"Set to", "Ticks", 1, maximum, NoteLengthPresets::ticks(ppq, 8), "", false, true},
+         {"Add", "Ticks", 1, maximum, NoteLengthPresets::ticks(ppq, 16), "", false, true},
+         {"Subtract", "Ticks", 1, maximum, NoteLengthPresets::ticks(ppq, 16), "", false, true},
+         {"Scale", "Scale", 1, 500, 100, "%"}},
+        {{"1/32", [ppq](int) { return NoteLengthPresets::ticks(ppq, 32); }},
+         {"1/16", [ppq](int) { return NoteLengthPresets::ticks(ppq, 16); }},
+         {"1/8", [ppq](int) { return NoteLengthPresets::ticks(ppq, 8); }},
+         {"1/4", [ppq](int) { return NoteLengthPresets::ticks(ppq, 4); }},
+         {"1/2", [ppq](int) { return NoteLengthPresets::ticks(ppq, 2); }}}};
     NoteEditDialog::launch(
-        setup,
-        lengthChoice.value_or(NoteEditChoice{0,
-                                             {NoteLengthPresets::ticks(ppq, 8), NoteLengthPresets::ticks(ppq, 16),
-                                              NoteLengthPresets::ticks(ppq, 16), 100}}),
+        setup, lengthChoice.value_or(setup.defaultChoice()),
         [this](const NoteEditChoice& choice) -> std::optional<juce::String>
         {
             auto edits = NoteLengthEdit::edits(pianoRoll.selectedEditableNotes(),

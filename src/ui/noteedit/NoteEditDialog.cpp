@@ -80,6 +80,8 @@ NoteEditDialog::NoteEditDialog(const NoteEditDialogSetup& dialogSetup, NoteEditC
         showError({});
         showValue(currentValue());
     };
+    // Resetting to a value the slider already has does not call onValueChange.
+    valueSlider.onDragEnd = valueSlider.onValueChange;
     addAndMakeVisible(valueSlider);
 
     valueEditor.setFont(font::mono(font::sizeMD));
@@ -166,6 +168,7 @@ void NoteEditDialog::showMode()
     suffixLabel.setText(mode.suffix, juce::dontSendNotification);
     suffixLabel.setVisible(mode.suffix.isNotEmpty());
     valueSlider.setRange(mode.minimum, mode.maximum, 1.0);
+    valueSlider.setResetValue(mode.defaultValue);
     valueSlider.setValue(choice.values[static_cast<size_t>(choice.mode)], juce::dontSendNotification);
     // setRange does not repaint, and setValue repaints only when the value changes.
     valueSlider.repaint();

@@ -8,6 +8,7 @@ struct ValueMode
     juce::String valueLabel;
     int minimum;
     int maximum;
+    int defaultValue;
     juce::String suffix;
     bool showsSign = false;
     bool presetsEnabled = false;

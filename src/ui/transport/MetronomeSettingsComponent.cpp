@@ -20,6 +20,7 @@ MetronomeSettingsComponent::MetronomeSettingsComponent()
     volumeSlider.setSliderStyle(juce::Slider::LinearHorizontal);
     volumeSlider.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
     volumeSlider.setRange(MetronomeVolume::min, MetronomeVolume::max, 1.0);
+    volumeSlider.setResetValue(MetronomeVolume::defaultPercent);
     volumeSlider.setColour(juce::Slider::trackColourId, accent::base);
     volumeSlider.setColour(juce::Slider::thumbColourId, text::t1);
     volumeSlider.setColour(juce::Slider::backgroundColourId, surface::surface3);
