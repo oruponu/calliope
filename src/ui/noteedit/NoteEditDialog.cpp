@@ -82,6 +82,7 @@ NoteEditDialog::NoteEditDialog(const NoteEditDialogSetup& dialogSetup, NoteEditC
     };
     // Resetting to a value the slider already has does not call onValueChange.
     valueSlider.onDragEnd = valueSlider.onValueChange;
+    valueSlider.onWheel = [this](int direction) { stepValue(direction); };
     addAndMakeVisible(valueSlider);
 
     valueEditor.setFont(font::mono(font::sizeMD));
@@ -100,6 +101,7 @@ NoteEditDialog::NoteEditDialog(const NoteEditDialogSetup& dialogSetup, NoteEditC
         showError({});
     };
     valueEditor.onFocusLost = [this] { readValue(); };
+    valueEditor.onWheel = [this](int direction) { stepValue(direction); };
     valueEditor.onReturnKey = [this] { applyAndClose(); };
     valueEditor.onEscapeKey = [this] { close(); };
     addAndMakeVisible(valueEditor);
@@ -190,6 +192,17 @@ void NoteEditDialog::readValue()
     valueSlider.setValue(value, juce::dontSendNotification);
     showValue(value);
     showError({});
+}
+
+void NoteEditDialog::stepValue(int direction)
+{
+    readValue();
+    const int value =
+        NoteEditValueText::keptInside(currentValue() + direction, currentMode().minimum, currentMode().maximum);
+    valueSlider.setValue(value, juce::dontSendNotification);
+    showValue(value);
+    if (valueEditor.hasKeyboardFocus(false))
+        valueEditor.selectAll();
 }
 
 void NoteEditDialog::updatePresetButtons()

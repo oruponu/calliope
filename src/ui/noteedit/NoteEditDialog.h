@@ -2,8 +2,9 @@
 
 #include "ui/noteedit/NoteEditChoice.h"
 #include "ui/noteedit/NoteEditDialogSetup.h"
-#include "ui/widgets/ResettableSlider.h"
+#include "ui/widgets/FieldTextEditor.h"
 #include "ui/widgets/SegmentedControl.h"
+#include "ui/widgets/WheelSlider.h"
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
@@ -30,6 +31,7 @@ private:
     void showMode();
     void showValue(int value);
     void readValue();
+    void stepValue(int direction);
     void updatePresetButtons();
     void showError(const juce::String& reason);
     void applyAndClose();
@@ -41,8 +43,8 @@ private:
     std::function<std::optional<juce::String>(const NoteEditChoice&)> apply;
     std::unique_ptr<SegmentedControl> modeControl;
     juce::Label valueLabel;
-    ResettableSlider valueSlider;
-    juce::TextEditor valueEditor;
+    WheelSlider valueSlider;
+    FieldTextEditor valueEditor;
     juce::Label suffixLabel;
     std::vector<std::unique_ptr<juce::TextButton>> presetButtons;
     juce::Label errorLabel;
