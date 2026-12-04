@@ -14,12 +14,14 @@ public:
     NoteEditLauncher(PianoRollPanel& pianoRoll, const Document& document, juce::Component& dialogOwner);
 
     void transpose();
+    void changeVelocity();
 
 private:
     PianoRollPanel& pianoRoll;
     const Document& document;
     juce::Component& dialogOwner;
     std::optional<NoteEditChoice> transposeChoice;
+    std::optional<NoteEditChoice> velocityChoice;
 
     JUCE_DECLARE_NON_COPYABLE(NoteEditLauncher)
 };

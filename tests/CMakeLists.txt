@@ -71,6 +71,7 @@ target_sources(CalliopeTests PRIVATE
     edit/event/NoteShiftTests.cpp
     edit/event/NoteStartResizeTests.cpp
     edit/event/NoteTransposeTests.cpp
+    edit/event/NoteVelocityEditTests.cpp
     edit/harmony/ChordAddSpanTests.cpp
     edit/harmony/ChordAddTests.cpp
     edit/harmony/ChordDeleteTests.cpp

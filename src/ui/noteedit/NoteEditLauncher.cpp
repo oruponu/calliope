@@ -1,6 +1,8 @@
 #include "ui/noteedit/NoteEditLauncher.h"
 #include "document/Document.h"
 #include "edit/event/NoteTranspose.h"
+#include "edit/event/NoteVelocityEdit.h"
+#include "edit/event/VelocityEditMode.h"
 #include "ui/noteedit/NoteEditDialog.h"
 #include "ui/pianoroll/PianoRollPanel.h"
 
@@ -25,6 +27,26 @@ void NoteEditLauncher::transpose()
 
             pianoRoll.applyNoteEdits(*edits, edits->size() > 1 ? "Transpose Notes" : "Transpose Note");
             transposeChoice = choice;
+            return std::nullopt;
+        },
+        dialogOwner);
+}
+
+void NoteEditLauncher::changeVelocity()
+{
+    const NoteEditDialogSetup setup{
+        "Velocity",
+        {{"Set to", "Value", 1, 127, ""}, {"Add", "Value", -127, 127, "", true}, {"Scale", "Value", 1, 200, "%"}},
+        {}};
+    NoteEditDialog::launch(
+        setup, velocityChoice.value_or(NoteEditChoice{0, {100, 0, 100}}),
+        [this](const NoteEditChoice& choice) -> std::optional<juce::String>
+        {
+            auto edits =
+                NoteVelocityEdit::edits(pianoRoll.selectedEditableNotes(), static_cast<VelocityEditMode>(choice.mode),
+                                        choice.values[choice.mode]);
+            pianoRoll.applyNoteEdits(edits, edits.size() > 1 ? "Change Velocities" : "Change Velocity");
+            velocityChoice = choice;
             return std::nullopt;
         },
         dialogOwner);
