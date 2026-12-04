@@ -13,6 +13,7 @@
 #include "ui/file/FileOperations.h"
 #include "ui/file/RecoveryController.h"
 #include "ui/menu/MainMenuModel.h"
+#include "ui/noteedit/NoteEditLauncher.h"
 #include "ui/pianoroll/PianoRollPanel.h"
 #include "ui/plugin/PluginCatalogController.h"
 #include "ui/plugin/PluginEditorController.h"
@@ -84,6 +85,7 @@ private:
     TransportBarComponent transportBar{document, audio.getPlaybackEngine()};
 
     PianoRollPanel pianoRollPanel{document.getHistory(), commandManager};
+    NoteEditLauncher noteEditLauncher{pianoRollPanel, document, *this};
     TrackListPanel trackListPanel;
     TrackListActions trackListActions{trackListPanel.getTrackList(), document, audio.getPlaybackEngine()};
     MidiThruSync midiThruSync{document.getSequence(), audio.getMidiThru(),

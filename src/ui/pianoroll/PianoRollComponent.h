@@ -1,5 +1,6 @@
 #pragma once
 
+#include "edit/event/NoteEdit.h"
 #include "edit/event/NoteRef.h"
 #include "engine/recording/RecordingLayer.h"
 #include "engine/recording/RecordingLayerEditor.h"
@@ -24,6 +25,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <map>
 #include <set>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -102,6 +104,8 @@ public:
     }
     bool hasSelectedNotes() const { return !selectedNotes.empty(); }
     const std::set<NoteRef>& getSelectedNotes() const { return selectedNotes; }
+    std::vector<std::pair<NoteRef, MidiNote>> selectedEditableNotes() const;
+    void applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName);
     void quantizeSelectedNotes();
     bool hasNotesInActiveTrack() const;
 

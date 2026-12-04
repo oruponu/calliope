@@ -44,6 +44,7 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/eventlist/MetaEventDescription.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/eventlist/ValueText.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/export/AudioExportTexts.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/noteedit/NoteEditValueText.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/time/TimeRangeInput.cpp
     ${PROJECT_SOURCE_DIR}/src/undo/UndoHistory.cpp
 )
@@ -69,6 +70,7 @@ target_sources(CalliopeTests PRIVATE
     edit/event/NoteQuantizeTests.cpp
     edit/event/NoteShiftTests.cpp
     edit/event/NoteStartResizeTests.cpp
+    edit/event/NoteTransposeTests.cpp
     edit/harmony/ChordAddSpanTests.cpp
     edit/harmony/ChordAddTests.cpp
     edit/harmony/ChordDeleteTests.cpp
@@ -163,6 +165,7 @@ target_sources(CalliopeTests PRIVATE
     ui/eventlist/RowSelectionTests.cpp
     ui/eventlist/ValueTextTests.cpp
     ui/export/AudioExportTextsTests.cpp
+    ui/noteedit/NoteEditValueTextTests.cpp
     ui/pianoroll/ControllerLaneScaleTests.cpp
     ui/pianoroll/DragValueTipTests.cpp
     ui/pianoroll/EditClipboardTests.cpp

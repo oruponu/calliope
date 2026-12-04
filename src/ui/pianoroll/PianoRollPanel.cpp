@@ -320,6 +320,16 @@ void PianoRollPanel::moveSelectionToAdjacentNote(int direction)
     pianoRoll.moveSelectionToAdjacentNote(direction);
 }
 
+std::vector<std::pair<NoteRef, MidiNote>> PianoRollPanel::selectedEditableNotes() const
+{
+    return pianoRoll.selectedEditableNotes();
+}
+
+void PianoRollPanel::applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName)
+{
+    pianoRoll.applyNoteEdits(edits, transactionName);
+}
+
 void PianoRollPanel::quantizeSelectedNotes()
 {
     pianoRoll.quantizeSelectedNotes();

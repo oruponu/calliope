@@ -44,6 +44,8 @@ public:
     void selectAll();
     void nudgeSelectedNotesPitch(int semitones);
     void moveSelectionToAdjacentNote(int direction);
+    std::vector<std::pair<NoteRef, MidiNote>> selectedEditableNotes() const;
+    void applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName);
     void quantizeSelectedNotes();
     void deselectNotes();
     void clearSelections(); // Clears every selection in the piano roll and the controller lane, not just the notes.
