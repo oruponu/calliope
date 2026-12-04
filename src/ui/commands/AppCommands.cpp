@@ -45,7 +45,8 @@ void AppCommands::getAllCommands(juce::Array<juce::CommandID>& commands)
                        showMetronomeSettings,
                        insertSilence,
                        deleteTime,
-                       transposeNotes});
+                       transposeNotes,
+                       changeNoteVelocity});
 }
 
 void AppCommands::getCommandInfo(juce::CommandID commandID, juce::ApplicationCommandInfo& result)
@@ -217,6 +218,9 @@ void AppCommands::getCommandInfo(juce::CommandID commandID, juce::ApplicationCom
         break;
     case transposeNotes:
         result.setInfo("Transpose...", "", "Event", 0);
+        break;
+    case changeNoteVelocity:
+        result.setInfo("Velocity...", "", "Event", 0);
         break;
     default:
         break;

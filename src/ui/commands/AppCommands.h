@@ -50,7 +50,8 @@ struct AppCommands
         showMetronomeSettings,
         insertSilence,
         deleteTime,
-        transposeNotes
+        transposeNotes,
+        changeNoteVelocity
     };
 
     static void getAllCommands(juce::Array<juce::CommandID>& commands);
