@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/theme/Theme.h"
+#include "ui/widgets/ResettableSlider.h"
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -25,7 +26,7 @@ public:
     void resized() override;
     void mouseUp(const juce::MouseEvent& e) override;
 
-    juce::Slider slider;
+    ResettableSlider slider;
     std::function<void()> onZoomIn;
     std::function<void()> onZoomOut;
 

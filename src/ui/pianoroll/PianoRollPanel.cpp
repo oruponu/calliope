@@ -126,7 +126,7 @@ PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommand
     horizontalZoomStrip.slider.setRange(PianoRollComponent::minBeatWidth, PianoRollComponent::maxBeatWidth, 1);
     horizontalZoomStrip.slider.setSkewFactorFromMidPoint(PianoRollComponent::defaultBeatWidth);
     horizontalZoomStrip.slider.setValue(pianoRoll.getBeatWidth(), juce::dontSendNotification);
-    horizontalZoomStrip.slider.setDoubleClickReturnValue(true, PianoRollComponent::defaultBeatWidth);
+    horizontalZoomStrip.slider.setResetValue(PianoRollComponent::defaultBeatWidth);
     horizontalZoomStrip.slider.onValueChange = [this]()
     { setHorizontalZoom(static_cast<int>(horizontalZoomStrip.slider.getValue()), viewport.getViewWidth() / 2); };
     horizontalZoomStrip.onZoomIn = [this]() { zoomHorizontal(1.15f, viewport.getViewWidth() / 2); };
@@ -136,7 +136,7 @@ PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommand
     verticalZoomStrip.slider.setRange(PianoRollComponent::minNoteHeight, PianoRollComponent::maxNoteHeight, 1);
     verticalZoomStrip.slider.setSkewFactorFromMidPoint(PianoRollComponent::defaultNoteHeight);
     verticalZoomStrip.slider.setValue(pianoRoll.getNoteHeight(), juce::dontSendNotification);
-    verticalZoomStrip.slider.setDoubleClickReturnValue(true, PianoRollComponent::defaultNoteHeight);
+    verticalZoomStrip.slider.setResetValue(PianoRollComponent::defaultNoteHeight);
     verticalZoomStrip.slider.onValueChange = [this]()
     { setVerticalZoom(static_cast<int>(verticalZoomStrip.slider.getValue()), viewport.getViewHeight() / 2); };
     verticalZoomStrip.onZoomIn = [this]() { zoomVertical(1.15f, viewport.getViewHeight() / 2); };

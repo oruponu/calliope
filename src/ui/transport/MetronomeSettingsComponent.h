@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/widgets/ResettableSlider.h"
 #include "ui/widgets/SegmentedControl.h"
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -28,7 +29,7 @@ private:
     void updateDimming();
 
     juce::ToggleButton metronomeToggle{"Metronome"};
-    juce::Slider volumeSlider;
+    ResettableSlider volumeSlider;
     juce::Label volumeValueLabel;
     juce::ToggleButton countInToggle{"Count-In"};
     SegmentedControl barsControl{{"1", "2", "3", "4"}};

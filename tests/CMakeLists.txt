@@ -168,6 +168,7 @@ target_sources(CalliopeTests PRIVATE
     ui/eventlist/RowSelectionTests.cpp
     ui/eventlist/ValueTextTests.cpp
     ui/export/AudioExportTextsTests.cpp
+    ui/noteedit/NoteEditDialogSetupTests.cpp
     ui/noteedit/NoteEditValueTextTests.cpp
     ui/noteedit/NoteLengthPresetsTests.cpp
     ui/pianoroll/ControllerLaneScaleTests.cpp
