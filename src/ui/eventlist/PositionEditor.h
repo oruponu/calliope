@@ -3,8 +3,8 @@
 #include "model/timeline/BarBeatTick.h"
 #include "model/timeline/TimelineMap.h"
 #include "ui/eventlist/EditorExit.h"
-#include "ui/eventlist/FieldTextEditor.h"
 #include "ui/eventlist/PositionField.h"
+#include "ui/widgets/FieldTextEditor.h"
 #include <array>
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
