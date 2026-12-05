@@ -49,6 +49,7 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/noteedit/NoteLengthPresets.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/pianoroll/ContentBeats.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/time/TimeRangeInput.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/tracklist/TrackRowSelection.cpp
     ${PROJECT_SOURCE_DIR}/src/undo/UndoHistory.cpp
 )
 
@@ -189,6 +190,7 @@ target_sources(CalliopeTests PRIVATE
     ui/pianoroll/strips/RangeSelectGestureTests.cpp
     ui/time/TimeRangeInputTests.cpp
     ui/tracklist/TrackListRowsHeightTests.cpp
+    ui/tracklist/TrackRowSelectionTests.cpp
     undo/ReplaceTimedContentsActionTests.cpp
     undo/SavePointTrackerTests.cpp
     undo/UndoHistoryTests.cpp

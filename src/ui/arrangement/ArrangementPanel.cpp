@@ -55,6 +55,12 @@ ArrangementPanel::ArrangementPanel(UndoHistory& undoHistoryRef, EditClipboard& c
     trackList.setWantsKeyboardFocus(true);
     trackList.onRemoveKeyPressed = [this] { return strips.deleteSelection(); };
     trackList.onRowPressed = [this] { strips.clearSelection(); };
+    lanes.onRowPressed = [this](int row, const juce::ModifierKeys& mods)
+    {
+        strips.clearSelection();
+        trackList.pressRow(row, mods);
+    };
+    lanes.onRowReleased = [this] { trackList.releaseRowPress(); };
     trackListViewport.setViewedComponent(&trackList, false);
     trackListViewport.setScrollBarsShown(false, false);
     trackListViewport.onVisibleAreaChanged = [this]

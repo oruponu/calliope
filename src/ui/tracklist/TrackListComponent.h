@@ -3,6 +3,7 @@
 #include "model/MidiSequence.h"
 #include "ui/tracklist/TrackNameEditor.h"
 #include "ui/tracklist/TrackRowMetrics.h"
+#include "ui/tracklist/TrackRowSelection.h"
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <optional>
@@ -22,6 +23,8 @@ public:
     void selectTracks(int activeIndex, const std::set<int>& indices);
     const std::set<int>& getSelectedTrackIndices() const;
     bool isTrackSelected(int index) const;
+    void pressRow(int row, const juce::ModifierKeys& mods);
+    void releaseRowPress();
     void setSelectedTrackIndices(const std::set<int>& indices);
 
     std::function<void(int activeIndex, const std::set<int>& selectedIndices)> onTrackSelected;

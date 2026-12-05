@@ -348,41 +348,18 @@ void TrackListComponent::mouseDown(const juce::MouseEvent& e)
         return;
     }
 
-    if (e.mods.isCommandDown())
-    {
-        if (selectedTrackIndices.contains(row))
-        {
-            if (selectedTrackIndices.size() > 1)
-            {
-                selectedTrackIndices.erase(row);
-                int remaining = *selectedTrackIndices.rbegin();
-                if (activeTrackIndex == row)
-                    activeTrackIndex = remaining;
-                if (anchorTrackIndex == row)
-                    anchorTrackIndex = remaining;
-            }
-        }
-        else
-        {
-            selectedTrackIndices.insert(row);
-            activeTrackIndex = row;
-            anchorTrackIndex = row;
-        }
-    }
-    else if (e.mods.isShiftDown())
-    {
-        selectRangeTo(row);
-    }
-    else if (selectedTrackIndices.contains(row) && selectedTrackIndices.size() > 1)
-    {
-        selectAloneOnRelease = true;
-    }
-    else
-    {
-        activeTrackIndex = row;
-        anchorTrackIndex = row;
-        selectedTrackIndices = {row};
-    }
+    pressRow(row, e.mods);
+}
+
+void TrackListComponent::pressRow(int row, const juce::ModifierKeys& mods)
+{
+    const auto press = pressTrackRow({selectedTrackIndices, activeTrackIndex, anchorTrackIndex}, row,
+                                     mods.isCommandDown(), mods.isShiftDown());
+    selectedTrackIndices = press.selection.selected;
+    activeTrackIndex = press.selection.active;
+    anchorTrackIndex = press.selection.anchor;
+    selectAloneOnRelease = press.selectAloneOnRelease;
+    dropGap.reset();
     pressedRow = row;
     repaint();
     notifySelectionChanged();
@@ -412,24 +389,33 @@ void TrackListComponent::mouseDrag(const juce::MouseEvent& e)
 
 void TrackListComponent::mouseUp(const juce::MouseEvent&)
 {
-    const int row = std::exchange(pressedRow, -1);
     const auto gap = std::exchange(dropGap, std::nullopt);
-    if (std::exchange(selectAloneOnRelease, false))
+    if (selectAloneOnRelease)
     {
-        activeTrackIndex = row;
-        anchorTrackIndex = row;
-        selectedTrackIndices = {row};
-        repaint();
-        notifySelectionChanged();
+        releaseRowPress();
         return;
     }
 
+    pressedRow = -1;
     if (gap)
     {
         repaint();
         if (onMoveTracksRequested)
             onMoveTracksRequested(selectedTrackIndices, *gap);
     }
+}
+
+void TrackListComponent::releaseRowPress()
+{
+    const int row = std::exchange(pressedRow, -1);
+    if (!std::exchange(selectAloneOnRelease, false))
+        return;
+
+    activeTrackIndex = row;
+    anchorTrackIndex = row;
+    selectedTrackIndices = {row};
+    repaint();
+    notifySelectionChanged();
 }
 
 void TrackListComponent::mouseDoubleClick(const juce::MouseEvent& e)
@@ -699,12 +685,9 @@ void TrackListComponent::requestRemoveTracks(const std::set<int>& indices)
 
 void TrackListComponent::selectRangeTo(int row)
 {
-    selectedTrackIndices.clear();
-    int lo = std::min(anchorTrackIndex, row);
-    int hi = std::max(anchorTrackIndex, row);
-    for (int i = lo; i <= hi; ++i)
-        selectedTrackIndices.insert(i);
-    activeTrackIndex = row;
+    const auto press = pressTrackRow({selectedTrackIndices, activeTrackIndex, anchorTrackIndex}, row, false, true);
+    selectedTrackIndices = press.selection.selected;
+    activeTrackIndex = press.selection.active;
 }
 
 void TrackListComponent::notifySelectionChanged()
