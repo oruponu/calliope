@@ -61,7 +61,9 @@ private:
                   DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar(true);
-            setContentOwned(new MainComponent(), true);
+            auto* mainComponent = new MainComponent();
+            setContentOwned(mainComponent, true);
+            setResizeLimits(640, mainComponent->getMinimumHeight(), 32768, 32768);
             setResizable(true, true);
 
             restoreWindowStateFromString(getAppProperties().getUserSettings()->getValue("mainWindowState"));

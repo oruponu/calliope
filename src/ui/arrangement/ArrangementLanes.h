@@ -1,0 +1,50 @@
+#pragma once
+
+#include "model/MidiSequence.h"
+#include "ui/pianoroll/DisplayedTimeline.h"
+#include "ui/pianoroll/TimelineGeometry.h"
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <set>
+
+class ArrangementLanes : public juce::Component, private MidiSequence::Listener
+{
+public:
+    ArrangementLanes(const TimelineGeometry& geometryRef, const DisplayedTimeline& displayedTimelineRef);
+    ~ArrangementLanes() override;
+
+    void setSequence(MidiSequence* seq);
+    void setSelectedTracks(int activeIndex, const std::set<int>& selected);
+    void setPlayheadTick(double tick);
+    void setLoopRegion(bool enabled, int startTick, int endTick);
+    // The x of the tick in the lanes, whose left edge is the timeline's start.
+    int laneX(int tick) const;
+
+    void paint(juce::Graphics& g) override;
+
+private:
+    void notesChanged(int trackIndex) override;
+    void tracksChanged() override;
+    void tempoChanged() override;
+    void timelineMetadataChanged() override;
+    void sequenceReset() override;
+
+    int laneXToTick(int x) const;
+    int playheadX() const;
+    void updateHeight();
+    void drawRows(juce::Graphics& g, juce::Rectangle<int> clip);
+    void drawGridLines(juce::Graphics& g, juce::Rectangle<int> clip);
+    void drawLoopRegion(juce::Graphics& g, juce::Rectangle<int> clip);
+    void drawPlayhead(juce::Graphics& g, juce::Rectangle<int> clip);
+
+    const TimelineGeometry& geometry;
+    const DisplayedTimeline& displayedTimeline;
+    MidiSequence* sequence = nullptr;
+    int activeTrackIndex = 0;
+    std::set<int> selectedTrackIndices = {0};
+    double playheadTick = 0.0;
+    bool loopEnabled = false;
+    int loopStartTick = 0;
+    int loopEndTick = 0;
+
+    JUCE_DECLARE_NON_COPYABLE(ArrangementLanes)
+};

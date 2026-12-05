@@ -268,6 +268,13 @@ void TrackListComponent::mouseDown(const juce::MouseEvent& e)
     selectAloneOnRelease = false;
     dropGap.reset();
 
+    if (onRowPressed)
+    {
+        const int pressed = getRowIndexAt(e.y);
+        if (pressed >= 0 && pressed < sequence->getNumTracks())
+            onRowPressed();
+    }
+
     if (e.mods.isPopupMenu())
     {
         int row = getRowIndexAt(e.y);
@@ -472,6 +479,13 @@ bool TrackListComponent::keyPressed(const juce::KeyPress& key)
     if (key == juce::KeyPress(juce::KeyPress::deleteKey, juce::ModifierKeys::shiftModifier, 0) ||
         key == juce::KeyPress(juce::KeyPress::backspaceKey, juce::ModifierKeys::shiftModifier, 0))
     {
+        if (removeKeyUsedElsewhere)
+            return true;
+        if (onRemoveKeyPressed && onRemoveKeyPressed())
+        {
+            removeKeyUsedElsewhere = true;
+            return true;
+        }
         if (sequence)
             requestRemoveTracks(selectedTrackIndices);
         return true;
@@ -505,6 +519,26 @@ bool TrackListComponent::keyPressed(const juce::KeyPress& key)
     notifySelectionChanged();
     scrollRowIntoView(next);
     return true;
+}
+
+void TrackListComponent::forgetRemoveKeyOnceReleased()
+{
+    if (!juce::KeyPress::isKeyCurrentlyDown(juce::KeyPress::deleteKey) &&
+        !juce::KeyPress::isKeyCurrentlyDown(juce::KeyPress::backspaceKey))
+        removeKeyUsedElsewhere = false;
+}
+
+bool TrackListComponent::keyStateChanged(bool isKeyDown)
+{
+    if (!isKeyDown)
+        forgetRemoveKeyOnceReleased();
+    return false;
+}
+
+// The key may have been released while another component had the focus.
+void TrackListComponent::focusGained(FocusChangeType)
+{
+    forgetRemoveKeyOnceReleased();
 }
 
 void TrackListComponent::notesChanged(int)
@@ -586,7 +620,7 @@ juce::Rectangle<int> TrackListComponent::getAddButtonBounds() const
 void TrackListComponent::updateSize()
 {
     int numTracks = sequence ? sequence->getNumTracks() : 0;
-    int requiredHeight = numTracks * trackRowHeight + addButtonRowHeight;
+    int requiredHeight = TrackRowMetrics::rowsHeight(numTracks);
     setSize(getWidth(), juce::jmax(requiredHeight, getParentHeight()));
 }
 

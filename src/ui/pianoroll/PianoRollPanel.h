@@ -16,20 +16,22 @@
 class PianoRollPanel : public juce::Component
 {
 public:
-    PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommandManager& commandManagerRef);
+    PianoRollPanel(UndoHistory& historyRef, EditClipboard& clipboardRef, DisplayedTimeline& displayedTimelineRef,
+                   juce::ApplicationCommandManager& commandManagerRef);
 
     void setSequence(MidiSequence* sequence);
     void setSelectedTracks(int activeIndex, const std::set<int>& selected);
     void setPlayheadTick(double tick);
     void setLoopRegion(bool enabled, int startTick, int endTick);
-    // Scrolls so that middle C sits halfHeight below the top of the view, as at startup.
-    void scrollToMiddleC(int halfHeight);
+    // Scrolls so that middle C sits in the vertical centre of the visible notes.
+    void scrollToMiddleC();
     void scrollToPlayhead(int tick);
     void scrollToStart();
     GridDivision getGridDivision() const;
 
     void setActiveTool(PianoRollComponent::EditMode mode);
     void toggleSnap();
+    bool isSnapEnabled() const;
 
     // Edit commands. The caller checks that the panel has the focus where the command needs it.
     bool canCutOrCopy() const;
@@ -60,6 +62,8 @@ public:
     void zoomOutVertically();
     void resetZoom();
 
+    // The tool bar, the ruler and a little of the notes.
+    int minimumHeight() const;
     // Whether focused is the piano roll, the controller lane or a part of the tool bar, or inside one. When it is,
     // remembers whether it is in the controller lane, for Select All.
     bool claimsFocus(const juce::Component* focused);
@@ -69,6 +73,7 @@ public:
     ControllerLaneComponent& getControllerLane();
 
     std::function<void(GridDivision)> onGridDivisionChanged;
+    std::function<void(bool)> onSnapChanged;
 
     void resized() override;
     std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override;
@@ -86,7 +91,7 @@ private:
     juce::ApplicationCommandManager& commandManager;
     PianoRollToolBar toolBar;
     // Shared by the piano roll and the controller lane, so one copy replaces the other's.
-    EditClipboard clipboard;
+    EditClipboard& clipboard;
     PianoRollComponent pianoRoll;
     PianoRollViewport viewport;
     ControllerLaneComponent controllerLane;

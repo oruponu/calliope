@@ -8,6 +8,7 @@
 #include "session/MidiThruSync.h"
 #include "session/PlaybackSync.h"
 #include "session/Recorder.h"
+#include "ui/arrangement/ArrangementPanel.h"
 #include "ui/eventlist/EventListComponent.h"
 #include "ui/export/AudioExportController.h"
 #include "ui/file/FileOperations.h"
@@ -20,7 +21,6 @@
 #include "ui/plugin/TrackOutputController.h"
 #include "ui/time/TimeEditLauncher.h"
 #include "ui/tracklist/TrackListActions.h"
-#include "ui/tracklist/TrackListPanel.h"
 #include "ui/transport/MetronomeSettingsController.h"
 #include "ui/transport/TransportBarComponent.h"
 #include "ui/widgets/Divider.h"
@@ -64,10 +64,15 @@ public:
     void saveIfNeededThen(std::function<void()> next);
     void stopAutoSaveAndDiscardRecovery();
 
+    // Leaves both the arrangement and the piano roll panel their minimum heights.
+    int getMinimumHeight() const;
+
 private:
     void toggleInputQuantize();
     void updateInputQuantize();
     void updateFocusBorder();
+    // Keeps both the arrangement's frame and the piano roll panel's frame at least their minimum heights.
+    int limitArrangementHeight(int height, int columnHeight) const;
     void stopPlayback();
     void toggleRecording();
     void onSequenceLoaded();
@@ -84,29 +89,36 @@ private:
 
     TransportBarComponent transportBar{document, audio.getPlaybackEngine()};
 
-    PianoRollPanel pianoRollPanel{document.getHistory(), commandManager};
+    EditClipboard clipboard;
+    DisplayedTimeline displayedTimeline;
+    PianoRollPanel pianoRollPanel{document.getHistory(), clipboard, displayedTimeline, commandManager};
     NoteEditLauncher noteEditLauncher{pianoRollPanel, document, *this};
-    TrackListPanel trackListPanel;
-    TrackListActions trackListActions{trackListPanel.getTrackList(), document, audio.getPlaybackEngine()};
+    ArrangementPanel arrangementPanel{document.getHistory(), clipboard, displayedTimeline};
+    TrackListActions trackListActions{arrangementPanel.getTrackList(), document, audio.getPlaybackEngine()};
     MidiThruSync midiThruSync{document.getSequence(), audio.getMidiThru(),
-                              [this] { return trackListPanel.getTrackList().getActiveTrackIndex(); }};
+                              [this] { return arrangementPanel.getTrackList().getActiveTrackIndex(); }};
     Recorder recorder{document.getSequence(), document.getHistory(), audio.getPlaybackEngine(),
                       audio.getRecordingInbox(),
-                      [this] { return trackListPanel.getTrackList().getActiveTrackIndex(); }};
+                      [this] { return arrangementPanel.getTrackList().getActiveTrackIndex(); }};
 
-    TimeEditLauncher timeEdits{document, audio.getPlaybackEngine(), recorder, *this,
-                               [this] { pianoRollPanel.clearSelections(); }};
+    TimeEditLauncher timeEdits{document, audio.getPlaybackEngine(), recorder, *this, [this]
+                               {
+                                   pianoRollPanel.clearSelections();
+                                   arrangementPanel.clearStripSelection();
+                               }};
 
-    Divider trackListDivider{Divider::Vertical, Divider::Gutter};
+    Divider arrangementDivider{Divider::Horizontal, Divider::Gutter};
     Divider eventListDivider{Divider::Vertical, Divider::Gutter};
-    int trackListWidth = 248;
-    int trackListWidthOnDragStart = 248;
+    // Unset until the divider is dragged, and until then the arrangement takes 40% of the left column.
+    std::optional<int> arrangementHeight;
+    int arrangementHeightOnDragStart = 0;
     int eventListWidth = 280;
     int eventListWidthOnDragStart = 280;
 
     EventListComponent eventList{document.getHistory()};
-    PlayheadLinks playheadLinks{pianoRollPanel, eventList, transportBar, audio.getPlaybackEngine(), *this};
-    SelectionLinks selectionLinks{pianoRollPanel, eventList, trackListPanel.getTrackList(), [this]
+    PlayheadLinks playheadLinks{arrangementPanel,          pianoRollPanel, eventList, transportBar,
+                                audio.getPlaybackEngine(), *this};
+    SelectionLinks selectionLinks{pianoRollPanel, eventList, arrangementPanel, [this]
                                   {
                                       midiThruSync.activeTrackChanged();
                                       recorder.activeTrackChanged();
@@ -114,12 +126,12 @@ private:
 
     enum class FocusPanel
     {
-        TrackList,
+        Arrangement,
         PianoRoll,
         EventList
     };
     FocusPanel focusedPanel = FocusPanel::PianoRoll;
-    PanelFrame trackListFrame;
+    PanelFrame arrangementFrame;
     PanelFrame pianoRollFrame;
     PanelFrame eventListFrame;
 

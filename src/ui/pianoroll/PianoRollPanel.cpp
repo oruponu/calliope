@@ -1,12 +1,16 @@
 #include "ui/pianoroll/PianoRollPanel.h"
 #include "ui/pianoroll/EmptyAreaContextMenu.h"
 #include "ui/pianoroll/NoteContextMenu.h"
+#include "ui/pianoroll/strips/RulerStrip.h"
 #include "ui/widgets/PassFocusUpTraverser.h"
 #include <algorithm>
 #include <cmath>
 
-PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommandManager& commandManagerRef)
-    : commandManager(commandManagerRef), pianoRoll(historyRef, clipboard), controllerLane(historyRef, clipboard)
+PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, EditClipboard& clipboardRef,
+                               DisplayedTimeline& displayedTimelineRef,
+                               juce::ApplicationCommandManager& commandManagerRef)
+    : commandManager(commandManagerRef), clipboard(clipboardRef),
+      pianoRoll(historyRef, clipboardRef, displayedTimelineRef), controllerLane(historyRef, clipboardRef)
 {
     pianoRoll.onNoteMenuRequested = [this](juce::Point<int> screenPosition)
     {
@@ -148,7 +152,7 @@ PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommand
     controllerLaneDivider.onDrag = [this](int deltaY)
     {
         int minH = 60;
-        int maxH = getHeight() - PianoRollToolBar::height - 150;
+        int maxH = juce::jmax(minH, getHeight() - PianoRollToolBar::height - 150);
         controllerLaneHeight = juce::jlimit(minH, maxH, controllerLaneHeightOnDragStart - deltaY);
         resized();
     };
@@ -159,6 +163,8 @@ PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, juce::ApplicationCommand
     {
         pianoRoll.setSnapEnabled(enabled);
         controllerLane.setSnapEnabled(enabled);
+        if (onSnapChanged)
+            onSnapChanged(enabled);
     };
     toolBar.onGridDivisionChanged = [this](GridDivision division)
     {
@@ -200,10 +206,12 @@ void PianoRollPanel::setLoopRegion(bool enabled, int startTick, int endTick)
     controllerLane.setLoopRegion(enabled, startTick, endTick);
 }
 
-void PianoRollPanel::scrollToMiddleC(int halfHeight)
+void PianoRollPanel::scrollToMiddleC()
 {
-    int c4Y = PianoRollComponent::gridTopOffset + (127 - 60) * pianoRoll.noteHeight - halfHeight;
-    viewport.setViewPosition(0, c4Y);
+    const int visibleNotesHeight = viewport.getViewHeight() - PianoRollComponent::gridTopOffset;
+    const int c4Centre =
+        PianoRollComponent::gridTopOffset + (127 - 60) * pianoRoll.noteHeight + pianoRoll.noteHeight / 2;
+    viewport.setViewPosition(0, c4Centre - PianoRollComponent::gridTopOffset - visibleNotesHeight / 2);
 }
 
 void PianoRollPanel::scrollToPlayhead(int tick)
@@ -238,6 +246,11 @@ void PianoRollPanel::setActiveTool(PianoRollComponent::EditMode mode)
     toolBar.setActiveTool(mode);
     pianoRoll.setEditMode(mode);
     controllerLane.setEditToolSelected(mode == PianoRollComponent::EditMode::Edit);
+}
+
+bool PianoRollPanel::isSnapEnabled() const
+{
+    return toolBar.isSnapEnabled();
 }
 
 void PianoRollPanel::toggleSnap()
@@ -395,6 +408,11 @@ void PianoRollPanel::resetZoom()
 {
     setHorizontalZoom(PianoRollComponent::defaultBeatWidth, viewport.getViewWidth() / 2);
     setVerticalZoom(PianoRollComponent::defaultNoteHeight, viewport.getViewHeight() / 2);
+}
+
+int PianoRollPanel::minimumHeight() const
+{
+    return PianoRollToolBar::height + RulerStrip::height + 100 + dividerThickness;
 }
 
 bool PianoRollPanel::claimsFocus(const juce::Component* focused)

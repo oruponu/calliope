@@ -13,7 +13,7 @@
 #include "ui/pianoroll/DisplayedTimeline.h"
 #include "ui/pianoroll/EditClipboard.h"
 #include "ui/pianoroll/TimelineGeometry.h"
-#include "ui/pianoroll/strips/TimelineStripStack.h"
+#include "ui/pianoroll/strips/RulerStrip.h"
 #include "undo/UndoHistory.h"
 #include <functional>
 #include <juce_data_structures/juce_data_structures.h>
@@ -27,7 +27,8 @@
 class PianoRollComponent : public juce::Component, public MidiSequence::Listener, private juce::Timer
 {
 public:
-    PianoRollComponent(UndoHistory& undoHistoryRef, EditClipboard& clipboardRef);
+    PianoRollComponent(UndoHistory& undoHistoryRef, EditClipboard& clipboardRef,
+                       DisplayedTimeline& displayedTimelineRef);
     ~PianoRollComponent() override;
 
     enum class EditMode
@@ -46,13 +47,12 @@ public:
     EditMode getEditMode() const;
     void setLoopRegion(bool enabled, int startTick, int endTick);
 
-    std::function<void(int startTick, int endTick)> onLoopRegionChanged;
     std::function<void(int tick)> onPlayheadMoved;
     std::function<void(const std::set<NoteRef>& selected)> onNoteSelectionChanged;
     std::function<void(const MidiNote&)> onNotePreview;
     std::function<void(const MidiNote&)> onNotePreviewEnd;
     std::function<void(const NoteDragPreview&)> onNoteDragPreviewChanged;
-    // Called when a timeline strip item or, through setSelectedNotes, a note becomes selected.
+    // Called when setSelectedNotes selects notes.
     std::function<void()> onSelectionTaken;
     std::function<void(juce::Point<int> screenPosition)> onNoteMenuRequested;
     std::function<void(juce::Point<int> screenPosition)> onEmptyAreaMenuRequested;
@@ -68,8 +68,7 @@ public:
     void clearSelection();
     int getActiveTrackIndex() const;
 
-    // Deletes the first selection found among the tempo, time signature, key and chord strips, otherwise the notes.
-    // Returns whether anything was selected.
+    // Returns whether any note was selected.
     bool deleteSelection();
     void deleteSelectedNotes();
     void copySelectedNotes();
@@ -83,8 +82,8 @@ public:
     void copySelection();
     void cutSelection();
     void paste(int atTick);
-    bool hasSelection() const { return !selectedNotes.empty() || strips.hasSelection(); }
-    bool hasClipboardContent() const { return clipboard.hasNotes() || strips.canPaste(); }
+    bool hasSelection() const { return !selectedNotes.empty(); }
+    bool hasClipboardContent() const { return clipboard.hasNotes(); }
     bool hasSelectedNotes() const { return !selectedNotes.empty(); }
     const std::set<NoteRef>& getSelectedNotes() const { return selectedNotes; }
     std::vector<std::pair<NoteRef, MidiNote>> selectedEditableNotes() const;
@@ -108,7 +107,7 @@ public:
     static constexpr int defaultBeatWidth = 80;
     static constexpr int totalNotes = 128;
     static constexpr int snapTicks = 480;
-    static constexpr int gridTopOffset = TimelineStripStack::height;
+    static constexpr int gridTopOffset = RulerStrip::height;
     static constexpr int resizeEdgeWidth = 6;
 
     static constexpr int minBeatWidth = 4;
@@ -141,8 +140,7 @@ private:
     void tempoChanged() override;
     void timelineMetadataChanged() override;
     void sequenceReset() override;
-    void updateStripPositions();
-    void repaintStrips();
+    void updateRulerPosition();
 
     void drawKeyboard(juce::Graphics& g);
     void drawGrid(juce::Graphics& g);
@@ -185,7 +183,6 @@ private:
     static bool isBlackKey(int noteNumber);
 
     TimelineGeometry geometry{keyboardWidth};
-    DisplayedTimeline displayedTimeline;
     MidiSequence* sequence = nullptr;
     const RecordingLayer* recordingLayer = nullptr;
     RecordingLayerEditor* recordingEditor = nullptr;
@@ -285,7 +282,8 @@ private:
     int contentBeats = 0;
 
     EditClipboard& clipboard;
-    TimelineStripStack strips{geometry, displayedTimeline, clipboard, undoHistory};
+    DisplayedTimeline& displayedTimeline;
+    RulerStrip ruler{geometry, displayedTimeline};
 
     MidiNote previewNote;
     bool isPreviewing = false;

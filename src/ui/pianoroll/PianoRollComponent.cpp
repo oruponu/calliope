@@ -3,6 +3,7 @@
 #include "edit/event/NoteEdits.h"
 #include "edit/event/NoteQuantize.h"
 #include "model/notation/NoteName.h"
+#include "ui/pianoroll/ContentBeats.h"
 #include "ui/pianoroll/GridLineColours.h"
 #include "ui/pianoroll/NoteMenuSelection.h"
 #include "ui/theme/TrackColours.h"
@@ -18,40 +19,27 @@
 #include <variant>
 #include <vector>
 
-PianoRollComponent::PianoRollComponent(UndoHistory& undoHistoryRef, EditClipboard& clipboardRef)
-    : undoHistory(undoHistoryRef), clipboard(clipboardRef)
+PianoRollComponent::PianoRollComponent(UndoHistory& undoHistoryRef, EditClipboard& clipboardRef,
+                                       DisplayedTimeline& displayedTimelineRef)
+    : undoHistory(undoHistoryRef), clipboard(clipboardRef), displayedTimeline(displayedTimelineRef)
 {
-    addAndMakeVisible(strips);
-    strips.onLoopRegionChanged = [this](int startTick, int endTick)
-    {
-        setLoopRegion(loopEnabled, startTick, endTick);
-        if (onLoopRegionChanged)
-            onLoopRegionChanged(startTick, endTick);
-    };
-    strips.onSeek = [this](int tick)
+    addAndMakeVisible(ruler);
+    ruler.onSeek = [this](int tick)
     {
         setPlayheadTick(tick);
         if (onPlayheadMoved)
             onPlayheadMoved(tick);
     };
-    strips.onRulerWheel = [this](const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+    ruler.onWheelZoom = [this](const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
     {
         if (onRulerWheel)
             onRulerWheel(e, w);
     };
-    strips.onRulerDrag = [this](const juce::MouseEvent& e, int deltaY)
+    ruler.onDragZoom = [this](const juce::MouseEvent& e, int deltaY)
     {
         if (onRulerDrag)
             onRulerDrag(e, deltaY);
     };
-    strips.onSelectionTaken = [this]
-    {
-        clearNoteSelection();
-        if (onSelectionTaken)
-            onSelectionTaken();
-        repaint();
-    };
-    strips.onTimeSignaturePreviewChanged = [this] { repaint(); };
 }
 
 PianoRollComponent::~PianoRollComponent()
@@ -65,28 +53,12 @@ void PianoRollComponent::setSequence(MidiSequence* seq)
     if (sequence != nullptr)
         sequence->removeListener(this);
     sequence = seq;
-    displayedTimeline.setSequence(seq);
     geometry.setTicksPerQuarterNote(sequence != nullptr ? sequence->getTimeline().getTicksPerQuarterNote() : 0);
-    strips.setSequence(seq);
+    ruler.setSequence(seq);
     if (sequence != nullptr)
         sequence->addListener(this);
 
-    contentBeats = 16;
-    if (sequence && sequence->getNumTracks() > 0)
-    {
-        int lastTick = 0;
-        for (int t = 0; t < sequence->getNumTracks(); ++t)
-        {
-            const auto& track = sequence->getTrack(t);
-            for (int i = 0; i < track.getNumNotes(); ++i)
-            {
-                int end = track.getNote(i).endTick();
-                if (end > lastTick)
-                    lastTick = end;
-            }
-        }
-        contentBeats = std::max(contentBeats, lastTick / sequence->getTimeline().getTicksPerQuarterNote() + 4);
-    }
+    contentBeats = initialContentBeats(sequence);
 
     updateSize();
     repaint();
@@ -121,7 +93,7 @@ void PianoRollComponent::setPlayheadTick(double tick)
                 if (t.ref.isRecorded())
                     repaint(left, noteToY(t.noteNumber + moving->deltaNote), right - left + 2, noteHeight);
     }
-    strips.setPlayheadTick(tick);
+    ruler.setPlayheadTick(tick);
 }
 
 void PianoRollComponent::setRecordingLayer(const RecordingLayer* layer, RecordingLayerEditor* editor)
@@ -217,7 +189,7 @@ void PianoRollComponent::setLoopRegion(bool enabled, int startTick, int endTick)
     loopStartTick = startTick;
     loopEndTick = endTick;
     repaint();
-    strips.setLoopRegion(enabled, startTick, endTick);
+    ruler.setLoopRegion(enabled, startTick, endTick);
 }
 
 void PianoRollComponent::setSelectedTracks(int activeIndex, const std::set<int>& selectedIndices)
@@ -232,12 +204,8 @@ void PianoRollComponent::setSelectedTracks(int activeIndex, const std::set<int>&
 
 void PianoRollComponent::setSelectedNotes(const std::set<NoteRef>& notes)
 {
-    if (!notes.empty())
-    {
-        strips.clearSelection();
-        if (onSelectionTaken)
-            onSelectionTaken();
-    }
+    if (!notes.empty() && onSelectionTaken)
+        onSelectionTaken();
     selectedNotes = notes;
     std::erase_if(selectedNotes,
                   [this](const NoteRef& ref) { return ref.isRecorded() && ref.trackIndex != activeTrackIndex; });
@@ -248,7 +216,6 @@ void PianoRollComponent::setSelectedNotes(const std::set<NoteRef>& notes)
 void PianoRollComponent::clearSelection()
 {
     clearNoteSelection();
-    strips.clearSelection();
     repaint();
 }
 
@@ -259,8 +226,6 @@ int PianoRollComponent::getActiveTrackIndex() const
 
 bool PianoRollComponent::deleteSelection()
 {
-    if (strips.deleteSelection())
-        return true;
     if (selectedNotes.empty())
         return false;
     deleteSelectedNotes();
@@ -377,7 +342,6 @@ void PianoRollComponent::pasteNotes(int atTick)
         notesToAdd.push_back(n);
     }
 
-    strips.clearSelection();
     selectedNotes.clear();
 
     undoHistory.beginNewTransaction("Paste Notes");
@@ -397,7 +361,6 @@ void PianoRollComponent::selectAllNotes()
     if (!sequence || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks())
         return;
 
-    strips.clearSelection();
     selectedNotes.clear();
     for (const auto& [ref, note] : editableNotes().onTrack(activeTrackIndex))
         selectedNotes.insert(ref);
@@ -593,7 +556,6 @@ void PianoRollComponent::moveSelectionToAdjacentNote(int direction)
     }
 
     const NoteRef target = order[static_cast<size_t>(targetPos)];
-    strips.clearSelection();
     selectedNotes.clear();
     selectedNotes.insert(target);
     selectedNote = target;
@@ -612,32 +574,17 @@ void PianoRollComponent::moveSelectionToAdjacentNote(int direction)
 
 void PianoRollComponent::copySelection()
 {
-    if (strips.hasSelection())
-        strips.copySelection();
-    else
-        copySelectedNotes();
+    copySelectedNotes();
 }
 
 void PianoRollComponent::cutSelection()
 {
-    if (strips.hasSelection())
-        strips.cutSelection();
-    else
-        cutSelectedNotes();
+    cutSelectedNotes();
 }
 
 void PianoRollComponent::paste(int atTick)
 {
-    if (strips.canPaste())
-    {
-        clearNoteSelection();
-        strips.paste(atTick);
-        repaint();
-    }
-    else
-    {
-        pasteNotes(atTick);
-    }
+    pasteNotes(atTick);
 }
 
 bool PianoRollComponent::hasNotesInActiveTrack() const
@@ -652,8 +599,8 @@ void PianoRollComponent::paint(juce::Graphics& g)
 {
     using namespace calliope::theme;
     g.fillAll(surface::surface);
-    // At fractional display scales the strips only partly cover their edge pixels, so draw nothing beneath them.
-    g.reduceClipRegion(getLocalBounds().withTop(strips.getY() + gridTopOffset));
+    // At fractional display scales the ruler only partly covers its edge pixels, so draw nothing beneath it.
+    g.reduceClipRegion(getLocalBounds().withTop(ruler.getY() + gridTopOffset));
     drawGrid(g);
     drawLoopRegion(g);
     drawNotes(g);
@@ -666,12 +613,12 @@ void PianoRollComponent::paint(juce::Graphics& g)
 
 void PianoRollComponent::resized()
 {
-    updateStripPositions();
+    updateRulerPosition();
 }
 
 void PianoRollComponent::moved()
 {
-    updateStripPositions();
+    updateRulerPosition();
 }
 
 void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
@@ -701,7 +648,6 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
     {
         if (hit.isValid())
         {
-            strips.clearSelection();
             auto selection = NoteMenuSelection::afterRightClick(selectedNotes, hit);
             if (selection != selectedNotes)
             {
@@ -719,8 +665,6 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
         }
         return;
     }
-
-    strips.clearSelection();
 
     if (editMode == EditMode::Edit)
     {
@@ -1158,7 +1102,7 @@ void PianoRollComponent::setBeatWidth(int w)
 {
     beatWidth = juce::jlimit(minBeatWidth, maxBeatWidth, w);
     geometry.setBeatWidth(beatWidth);
-    repaintStrips();
+    ruler.repaint();
     updateSize();
     repaint();
     if (onZoomChanged)
@@ -1177,7 +1121,7 @@ void PianoRollComponent::setNoteHeight(int h)
 void PianoRollComponent::setGridDivision(GridDivision division)
 {
     geometry.setGridDivision(division);
-    repaintStrips();
+    ruler.repaint();
     repaint();
 }
 
@@ -1252,7 +1196,7 @@ void PianoRollComponent::sequenceReset()
     repaint();
 }
 
-void PianoRollComponent::updateStripPositions()
+void PianoRollComponent::updateRulerPosition()
 {
     int viewX = 0;
     int viewY = 0;
@@ -1263,13 +1207,8 @@ void PianoRollComponent::updateStripPositions()
         viewY = viewPosition.y;
     }
 
-    strips.setBounds(0, viewY, getWidth(), TimelineStripStack::height);
-    strips.setViewLeftX(viewX);
-}
-
-void PianoRollComponent::repaintStrips()
-{
-    strips.repaint();
+    ruler.setBounds(0, viewY, getWidth(), RulerStrip::height);
+    ruler.setViewLeftX(viewX);
 }
 
 void PianoRollComponent::drawKeyboard(juce::Graphics& g)

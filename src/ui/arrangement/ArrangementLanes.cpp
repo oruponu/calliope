@@ -1,0 +1,196 @@
+#include "ui/arrangement/ArrangementLanes.h"
+#include "model/grid/TimelineGrid.h"
+#include "ui/pianoroll/GridLineColours.h"
+#include "ui/theme/Theme.h"
+#include "ui/tracklist/TrackRowMetrics.h"
+#include <algorithm>
+
+ArrangementLanes::ArrangementLanes(const TimelineGeometry& geometryRef, const DisplayedTimeline& displayedTimelineRef)
+    : geometry(geometryRef), displayedTimeline(displayedTimelineRef)
+{
+    setWantsKeyboardFocus(false);
+}
+
+ArrangementLanes::~ArrangementLanes()
+{
+    if (sequence != nullptr)
+        sequence->removeListener(this);
+}
+
+void ArrangementLanes::setSequence(MidiSequence* seq)
+{
+    if (sequence != nullptr)
+        sequence->removeListener(this);
+    sequence = seq;
+    if (sequence != nullptr)
+        sequence->addListener(this);
+    updateHeight();
+    repaint();
+}
+
+void ArrangementLanes::setSelectedTracks(int activeIndex, const std::set<int>& selected)
+{
+    activeTrackIndex = activeIndex;
+    selectedTrackIndices = selected;
+    repaint();
+}
+
+void ArrangementLanes::setPlayheadTick(double tick)
+{
+    const int oldX = playheadX();
+    playheadTick = tick;
+    const int newX = playheadX();
+    if (sequence == nullptr || newX == oldX)
+        return;
+
+    const int margin = 2;
+    repaint(oldX - margin, 0, margin * 2 + 2, getHeight());
+    repaint(newX - margin, 0, margin * 2 + 2, getHeight());
+}
+
+void ArrangementLanes::setLoopRegion(bool enabled, int startTick, int endTick)
+{
+    loopEnabled = enabled;
+    loopStartTick = startTick;
+    loopEndTick = endTick;
+    repaint();
+}
+
+int ArrangementLanes::laneX(int tick) const
+{
+    return geometry.tickToX(tick) - geometry.timelineStartX();
+}
+
+void ArrangementLanes::paint(juce::Graphics& g)
+{
+    g.fillAll(calliope::theme::surface::bg2);
+    if (sequence == nullptr)
+        return;
+
+    const auto clip = g.getClipBounds();
+    drawRows(g, clip);
+    drawGridLines(g, clip);
+    drawLoopRegion(g, clip);
+    drawPlayhead(g, clip);
+}
+
+void ArrangementLanes::notesChanged(int trackIndex)
+{
+    if (trackIndex < 0)
+    {
+        repaint();
+        return;
+    }
+    repaint(0, trackIndex * TrackRowMetrics::trackRowHeight, getWidth(), TrackRowMetrics::trackRowHeight);
+}
+
+void ArrangementLanes::tracksChanged()
+{
+    updateHeight();
+    repaint();
+}
+
+void ArrangementLanes::tempoChanged()
+{
+    repaint();
+}
+
+void ArrangementLanes::timelineMetadataChanged()
+{
+    repaint();
+}
+
+void ArrangementLanes::sequenceReset()
+{
+    updateHeight();
+    repaint();
+}
+
+int ArrangementLanes::laneXToTick(int x) const
+{
+    return geometry.xToTick(x + geometry.timelineStartX());
+}
+
+int ArrangementLanes::playheadX() const
+{
+    return laneX(static_cast<int>(playheadTick));
+}
+
+void ArrangementLanes::updateHeight()
+{
+    const int numTracks = sequence != nullptr ? sequence->getNumTracks() : 0;
+    setSize(getWidth(), std::max(TrackRowMetrics::rowsHeight(numTracks), getParentHeight()));
+}
+
+void ArrangementLanes::drawRows(juce::Graphics& g, juce::Rectangle<int> clip)
+{
+    using namespace calliope::theme;
+    constexpr int rowHeight = TrackRowMetrics::trackRowHeight;
+    const int firstRow = std::max(0, clip.getY() / rowHeight);
+    const int lastRow = std::min(sequence->getNumTracks() - 1, clip.getBottom() / rowHeight);
+
+    for (int i = firstRow; i <= lastRow; ++i)
+    {
+        const int y = i * rowHeight;
+        g.setColour(surface::surface);
+        g.fillRect(0, y, getWidth(), rowHeight);
+
+        // The same insets and colours as the track list's rows, so that a selected row reads as one band.
+        if (i == activeTrackIndex)
+        {
+            g.setColour(surface::selection);
+            g.fillRect(0, y + 2, getWidth(), rowHeight - 4);
+        }
+        else if (selectedTrackIndices.contains(i))
+        {
+            g.setColour(surface::hover);
+            g.fillRect(0, y + 2, getWidth(), rowHeight - 4);
+        }
+
+        g.setColour(border::strong);
+        g.drawHorizontalLine(y + rowHeight - 1, static_cast<float>(clip.getX()), static_cast<float>(clip.getRight()));
+    }
+}
+
+void ArrangementLanes::drawGridLines(juce::Graphics& g, juce::Rectangle<int> clip)
+{
+    const TimelineGrid grid(displayedTimeline.get(), geometry.gridDivision());
+    for (const auto& line : grid.lines(laneXToTick(clip.getX() - 1), laneXToTick(clip.getRight() + 1)))
+    {
+        const int x = laneX(line.tick);
+        if (x < clip.getX() || x > clip.getRight())
+            continue;
+        g.setColour(gridLineColour(line.kind));
+        g.drawVerticalLine(x, static_cast<float>(clip.getY()), static_cast<float>(clip.getBottom()));
+    }
+}
+
+void ArrangementLanes::drawLoopRegion(juce::Graphics& g, juce::Rectangle<int> clip)
+{
+    using namespace calliope::theme;
+    if (loopEndTick <= loopStartTick)
+        return;
+
+    const float x1 = static_cast<float>(laneX(loopStartTick));
+    const float x2 = static_cast<float>(laneX(loopEndTick));
+    if (x2 < static_cast<float>(clip.getX()) || x1 > static_cast<float>(clip.getRight()))
+        return;
+
+    const float top = static_cast<float>(clip.getY());
+    const float bottom = static_cast<float>(clip.getBottom());
+    g.setColour(loopEnabled ? accent::soft : surface::hover);
+    g.fillRect(x1, top, x2 - x1, bottom - top);
+
+    g.setColour(loopEnabled ? accent::base.withAlpha(0.7f) : text::t4);
+    g.drawVerticalLine(static_cast<int>(x1), top, bottom);
+    g.drawVerticalLine(static_cast<int>(x2), top, bottom);
+}
+
+void ArrangementLanes::drawPlayhead(juce::Graphics& g, juce::Rectangle<int> clip)
+{
+    const int x = playheadX();
+    if (x < clip.getX() - 1 || x > clip.getRight() + 1)
+        return;
+    g.setColour(calliope::theme::text::t1);
+    g.drawVerticalLine(x, static_cast<float>(clip.getY()), static_cast<float>(clip.getBottom()));
+}

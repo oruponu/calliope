@@ -21,6 +21,7 @@ public:
     int getTicksPerQuarterNote() const { return ppq; }
     int getBeatWidth() const { return beatWidth; }
     int timelineStartX() const { return startX; }
+    void setTimelineStartX(int x) { startX = x; }
 
     int tickToX(int tick) const
     {
