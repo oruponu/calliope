@@ -33,6 +33,7 @@ private:
     void updateHeight();
     void drawRows(juce::Graphics& g, juce::Rectangle<int> clip);
     void drawGridLines(juce::Graphics& g, juce::Rectangle<int> clip);
+    void drawNotes(juce::Graphics& g, juce::Rectangle<int> clip);
     void drawLoopRegion(juce::Graphics& g, juce::Rectangle<int> clip);
     void drawPlayhead(juce::Graphics& g, juce::Rectangle<int> clip);
 

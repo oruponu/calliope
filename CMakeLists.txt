@@ -135,6 +135,7 @@ target_sources(Calliope PRIVATE
     src/session/Recorder.cpp
     src/ui/arrangement/ArrangementLanes.cpp
     src/ui/arrangement/ArrangementPanel.cpp
+    src/ui/arrangement/LaneOverview.cpp
     src/ui/commands/AppCommands.cpp
     src/ui/eventlist/EditableRows.cpp
     src/ui/eventlist/EventListComponent.cpp
