@@ -52,7 +52,8 @@ struct AppCommands
         deleteTime,
         transposeNotes,
         changeNoteVelocity,
-        changeNoteLength
+        changeNoteLength,
+        legatoNotes
     };
 
     static void getAllCommands(juce::Array<juce::CommandID>& commands);

@@ -47,7 +47,8 @@ void AppCommands::getAllCommands(juce::Array<juce::CommandID>& commands)
                        deleteTime,
                        transposeNotes,
                        changeNoteVelocity,
-                       changeNoteLength});
+                       changeNoteLength,
+                       legatoNotes});
 }
 
 void AppCommands::getCommandInfo(juce::CommandID commandID, juce::ApplicationCommandInfo& result)
@@ -225,6 +226,9 @@ void AppCommands::getCommandInfo(juce::CommandID commandID, juce::ApplicationCom
         break;
     case changeNoteLength:
         result.setInfo("Length...", "", "Event", 0);
+        break;
+    case legatoNotes:
+        result.setInfo("Legato...", "", "Event", 0);
         break;
     default:
         break;

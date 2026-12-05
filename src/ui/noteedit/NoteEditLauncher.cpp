@@ -1,6 +1,8 @@
 #include "ui/noteedit/NoteEditLauncher.h"
 #include "document/Document.h"
+#include "edit/event/LegatoMode.h"
 #include "edit/event/LengthEditMode.h"
+#include "edit/event/NoteLegato.h"
 #include "edit/event/NoteLengthEdit.h"
 #include "edit/event/NoteTranspose.h"
 #include "edit/event/NoteVelocityEdit.h"
@@ -79,6 +81,28 @@ void NoteEditLauncher::changeLength()
                                                static_cast<LengthEditMode>(choice.mode), choice.values[choice.mode]);
             pianoRoll.applyNoteEdits(edits, edits.size() > 1 ? "Change Lengths" : "Change Length");
             lengthChoice = choice;
+            return std::nullopt;
+        },
+        dialogOwner);
+}
+
+void NoteEditLauncher::legato()
+{
+    const int ppq = document.getSequence().getTimeline().getTicksPerQuarterNote();
+    const NoteEditDialogSetup setup{"Legato",
+                                    {{"Legato", "Overlap", -ppq, ppq, 0, "", true},
+                                     {"Fix Overlaps", "Overlap", -ppq, ppq, 0, "", true},
+                                     {"Both", "Overlap", -ppq, ppq, 0, "", true}},
+                                    {}};
+    NoteEditDialog::launch(
+        setup, legatoChoice.value_or(setup.defaultChoice()),
+        [this](const NoteEditChoice& choice) -> std::optional<juce::String>
+        {
+            auto edits =
+                NoteLegato::edits(pianoRoll.selectedEditableNotes(), pianoRoll.editableNotesOnTracksOfSelection(),
+                                  static_cast<LegatoMode>(choice.mode), choice.values[choice.mode]);
+            pianoRoll.applyNoteEdits(edits, "Legato");
+            legatoChoice = choice;
             return std::nullopt;
         },
         dialogOwner);

@@ -105,6 +105,7 @@ public:
     bool hasSelectedNotes() const { return !selectedNotes.empty(); }
     const std::set<NoteRef>& getSelectedNotes() const { return selectedNotes; }
     std::vector<std::pair<NoteRef, MidiNote>> selectedEditableNotes() const;
+    std::vector<std::pair<NoteRef, MidiNote>> editableNotesOnTracksOfSelection() const;
     void applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName);
     void quantizeSelectedNotes();
     bool hasNotesInActiveTrack() const;

@@ -41,6 +41,7 @@ add_library(CalliopeEdit STATIC
     src/edit/controller/ControllerPointEdits.cpp
     src/edit/controller/ProgramChangeEdits.cpp
     src/edit/event/NoteEdits.cpp
+    src/edit/event/NoteLegato.cpp
     src/edit/event/NoteLengthEdit.cpp
     src/edit/event/NoteQuantize.cpp
     src/edit/event/NoteTranspose.cpp

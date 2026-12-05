@@ -10,6 +10,7 @@
 #include "undo/event/NoteAddAction.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <ranges>
@@ -561,6 +562,21 @@ std::vector<std::pair<NoteRef, MidiNote>> PianoRollComponent::selectedEditableNo
         if (const auto note = notes.find(ref))
             selected.emplace_back(ref, *note);
     return selected;
+}
+
+std::vector<std::pair<NoteRef, MidiNote>> PianoRollComponent::editableNotesOnTracksOfSelection() const
+{
+    std::vector<std::pair<NoteRef, MidiNote>> result;
+    if (!sequence)
+        return result;
+
+    std::set<int> tracks;
+    for (const auto& ref : selectedNotes)
+        tracks.insert(ref.trackIndex);
+    const auto notes = editableNotes();
+    for (const int track : tracks)
+        std::ranges::copy(notes.onTrack(track), std::back_inserter(result));
+    return result;
 }
 
 void PianoRollComponent::applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName)
