@@ -119,14 +119,14 @@ MainComponent::MainComponent()
     setWantsKeyboardFocus(true);
     setSize(1280, 800);
 
-    pianoRollPanel.scrollToMiddleC();
-
-    // Asks once the main window is showing.
+    // Runs once the main window is showing, at the size restored from the last session.
     juce::MessageManager::callAsync(
         [safeThis = juce::Component::SafePointer<MainComponent>(this)]
         {
-            if (safeThis != nullptr)
-                safeThis->recovery.offer();
+            if (safeThis == nullptr)
+                return;
+            safeThis->pianoRollPanel.scrollToMiddleC();
+            safeThis->recovery.offer();
         });
 }
 
