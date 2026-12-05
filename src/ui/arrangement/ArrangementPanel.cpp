@@ -54,11 +54,36 @@ ArrangementPanel::ArrangementPanel(UndoHistory& undoHistoryRef, EditClipboard& c
 
     trackList.setWantsKeyboardFocus(true);
     trackList.onRemoveKeyPressed = [this] { return strips.deleteSelection(); };
-    trackList.onRowPressed = [this] { strips.clearSelection(); };
+    trackList.onRowPressed = [this]
+    {
+        pendingDoubleClick.reset();
+        strips.clearSelection();
+    };
     lanes.onRowPressed = [this](int row, const juce::ModifierKeys& mods)
     {
+        pendingDoubleClick =
+            PendingDoubleClick{row, trackList.getRowSelection(), mods.isCommandDown(), mods.isShiftDown()};
         strips.clearSelection();
         trackList.pressRow(row, mods);
+    };
+    lanes.onOtherPress = [this] { pendingDoubleClick.reset(); };
+    lanes.onRowDoubleClicked = [this](int row, int tick)
+    {
+        auto before = trackList.getRowSelection();
+        bool commandDown = false;
+        bool shiftDown = false;
+        if (pendingDoubleClick && pendingDoubleClick->row == row)
+        {
+            before = pendingDoubleClick->selectionBeforePress;
+            commandDown = pendingDoubleClick->commandDown;
+            shiftDown = pendingDoubleClick->shiftDown;
+        }
+        pendingDoubleClick.reset();
+
+        strips.clearSelection();
+        trackList.applyRowSelection(doubleClickTrackRow(before, row, commandDown, shiftDown));
+        if (onEditRequested)
+            onEditRequested(tick);
     };
     lanes.onRowReleased = [this] { trackList.releaseRowPress(); };
     trackListViewport.setViewedComponent(&trackList, false);
@@ -137,6 +162,7 @@ void ArrangementPanel::setSequence(MidiSequence* seq)
     if (sequence != nullptr)
         sequence->removeListener(this);
     sequence = seq;
+    pendingDoubleClick.reset();
     geometry.setTicksPerQuarterNote(sequence != nullptr ? sequence->getTimeline().getTicksPerQuarterNote() : 0);
     strips.setSequence(sequence);
     trackList.setSequence(sequence);
@@ -325,11 +351,13 @@ std::unique_ptr<juce::ComponentTraverser> ArrangementPanel::createKeyboardFocusT
 
 void ArrangementPanel::tracksChanged()
 {
+    pendingDoubleClick.reset();
     contentHeightChanged();
 }
 
 void ArrangementPanel::sequenceReset()
 {
+    pendingDoubleClick.reset();
     contentHeightChanged();
 }
 

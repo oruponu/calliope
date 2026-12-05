@@ -216,6 +216,11 @@ void PianoRollPanel::scrollToMiddleC()
 
 void PianoRollPanel::scrollToPlayhead(int tick)
 {
+    scrollTickIntoView(tick);
+}
+
+void PianoRollPanel::scrollTickIntoView(int tick)
+{
     int playheadX = pianoRoll.tickToX(tick);
     int viewX = viewport.getViewPositionX();
     int viewRight = viewX + viewport.getViewWidth();

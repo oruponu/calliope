@@ -46,3 +46,12 @@ TrackRowPress pressTrackRow(const TrackRowSelection& current, int row, bool comm
     }
     return press;
 }
+
+TrackRowSelection doubleClickTrackRow(const TrackRowSelection& beforeFirstPress, int row, bool commandDown,
+                                      bool shiftDown)
+{
+    const auto pressed = pressTrackRow(beforeFirstPress, row, commandDown, shiftDown).selection;
+    if (pressed.selected.contains(row))
+        return {pressed.selected, row, row};
+    return {{row}, row, row};
+}

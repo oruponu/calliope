@@ -26,6 +26,8 @@ public:
     // Scrolls so that middle C sits in the vertical centre of the visible notes.
     void scrollToMiddleC();
     void scrollToPlayhead(int tick);
+    // Scrolls to the tick only when it is outside the view.
+    void scrollTickIntoView(int tick);
     void scrollToStart();
     GridDivision getGridDivision() const;
 

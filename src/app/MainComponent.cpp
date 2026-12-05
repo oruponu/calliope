@@ -47,6 +47,11 @@ MainComponent::MainComponent()
     arrangementPanel.getTrackList().onPluginLabelClicked = [this](int trackIndex)
     { trackOutput.showOutputMenu(trackIndex); };
     arrangementPanel.onTimeSignaturePreviewChanged = [this] { pianoRollPanel.getPianoRoll().repaint(); };
+    arrangementPanel.onEditRequested = [this](int tick)
+    {
+        pianoRollPanel.scrollTickIntoView(tick);
+        pianoRollPanel.getPianoRoll().grabKeyboardFocus();
+    };
 
     addAndMakeVisible(arrangementDivider);
     arrangementDivider.onDragStart = [this]() { arrangementHeightOnDragStart = arrangementFrame.getHeight(); };

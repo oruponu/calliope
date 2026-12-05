@@ -418,6 +418,25 @@ void TrackListComponent::releaseRowPress()
     notifySelectionChanged();
 }
 
+TrackRowSelection TrackListComponent::getRowSelection() const
+{
+    return {selectedTrackIndices, activeTrackIndex, anchorTrackIndex};
+}
+
+void TrackListComponent::applyRowSelection(const TrackRowSelection& selection)
+{
+    const bool changed = selection.selected != selectedTrackIndices || selection.active != activeTrackIndex;
+    selectedTrackIndices = selection.selected;
+    activeTrackIndex = selection.active;
+    anchorTrackIndex = selection.anchor;
+    if (changed)
+    {
+        repaint();
+        notifySelectionChanged();
+    }
+    scrollRowIntoView(selection.active);
+}
+
 void TrackListComponent::mouseDoubleClick(const juce::MouseEvent& e)
 {
     if (!sequence || e.mods.isPopupMenu())
