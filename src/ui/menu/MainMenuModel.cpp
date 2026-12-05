@@ -61,6 +61,7 @@ juce::PopupMenu MainMenuModel::getMenuForIndex(int menuIndex, const juce::String
         menu.addCommandItem(&commandManager, AppCommands::transposeNotes);
         menu.addCommandItem(&commandManager, AppCommands::changeNoteVelocity);
         menu.addCommandItem(&commandManager, AppCommands::changeNoteLength);
+        menu.addCommandItem(&commandManager, AppCommands::legatoNotes);
         menu.addSeparator();
         menu.addCommandItem(&commandManager, AppCommands::toggleInputQuantize);
     }
