@@ -22,10 +22,13 @@ public:
 
     std::function<void(int row, const juce::ModifierKeys& mods)> onRowPressed;
     std::function<void()> onRowReleased;
+    std::function<void()> onOtherPress;
+    std::function<void(int row, int tick)> onRowDoubleClicked;
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override;
+    void mouseDoubleClick(const juce::MouseEvent& e) override;
 
 private:
     void notesChanged(int trackIndex) override;

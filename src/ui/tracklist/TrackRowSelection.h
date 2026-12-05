@@ -19,3 +19,6 @@ struct TrackRowPress
 };
 
 TrackRowPress pressTrackRow(const TrackRowSelection& current, int row, bool commandDown, bool shiftDown);
+
+TrackRowSelection doubleClickTrackRow(const TrackRowSelection& beforeFirstPress, int row, bool commandDown,
+                                      bool shiftDown);

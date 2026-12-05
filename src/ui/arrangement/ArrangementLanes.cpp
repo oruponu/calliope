@@ -66,12 +66,32 @@ int ArrangementLanes::laneX(int tick) const
 
 void ArrangementLanes::mouseDown(const juce::MouseEvent& e)
 {
-    if (sequence == nullptr || e.mods.isPopupMenu() || !onRowPressed)
+    if (sequence == nullptr)
+        return;
+
+    const int row = e.y / TrackRowMetrics::trackRowHeight;
+    if (e.mods.isPopupMenu() || e.y < 0 || row >= sequence->getNumTracks())
+    {
+        if (onOtherPress)
+            onOtherPress();
+        return;
+    }
+
+    // The second click of a double-click leaves the selection as the first click made it.
+    if (e.getNumberOfClicks() > 1 || !onRowPressed)
+        return;
+
+    onRowPressed(row, e.mods);
+}
+
+void ArrangementLanes::mouseDoubleClick(const juce::MouseEvent& e)
+{
+    if (sequence == nullptr || e.mods.isPopupMenu() || !onRowDoubleClicked)
         return;
 
     const int row = e.y / TrackRowMetrics::trackRowHeight;
     if (e.y >= 0 && row < sequence->getNumTracks())
-        onRowPressed(row, e.mods);
+        onRowDoubleClicked(row, laneXToTick(e.x));
 }
 
 void ArrangementLanes::mouseUp(const juce::MouseEvent&)

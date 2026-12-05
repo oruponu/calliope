@@ -25,6 +25,8 @@ public:
     bool isTrackSelected(int index) const;
     void pressRow(int row, const juce::ModifierKeys& mods);
     void releaseRowPress();
+    TrackRowSelection getRowSelection() const;
+    void applyRowSelection(const TrackRowSelection& selection);
     void setSelectedTrackIndices(const std::set<int>& indices);
 
     std::function<void(int activeIndex, const std::set<int>& selectedIndices)> onTrackSelected;

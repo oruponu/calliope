@@ -35,3 +35,28 @@ TEST_CASE("command wins over shift", "[ui][tracklist]")
 {
     CHECK(pressTrackRow({{4}, 4, 4}, 1, true, true) == TrackRowPress{{{1, 4}, 1, 1}, false});
 }
+
+TEST_CASE("a plain double-click on a row of a multiple selection keeps the selection", "[ui][tracklist]")
+{
+    CHECK(doubleClickTrackRow({{1, 2, 3}, 1, 1}, 3, false, false) == TrackRowSelection{{1, 2, 3}, 3, 3});
+}
+
+TEST_CASE("a plain double-click on an unselected row selects it alone", "[ui][tracklist]")
+{
+    CHECK(doubleClickTrackRow({{1, 3}, 1, 1}, 2, false, false) == TrackRowSelection{{2}, 2, 2});
+}
+
+TEST_CASE("a command double-click that removed the row selects it alone", "[ui][tracklist]")
+{
+    CHECK(doubleClickTrackRow({{1, 2}, 1, 1}, 2, true, false) == TrackRowSelection{{2}, 2, 2});
+}
+
+TEST_CASE("a command double-click that added the row keeps the others", "[ui][tracklist]")
+{
+    CHECK(doubleClickTrackRow({{1}, 1, 1}, 3, true, false) == TrackRowSelection{{1, 3}, 3, 3});
+}
+
+TEST_CASE("a shift double-click keeps the range it selected", "[ui][tracklist]")
+{
+    CHECK(doubleClickTrackRow({{1}, 1, 1}, 3, false, true) == TrackRowSelection{{1, 2, 3}, 3, 3});
+}

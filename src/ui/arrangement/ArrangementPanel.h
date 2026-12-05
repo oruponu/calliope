@@ -3,6 +3,7 @@
 #include "model/MidiSequence.h"
 #include "model/grid/GridDivision.h"
 #include "ui/arrangement/ArrangementLanes.h"
+#include "ui/arrangement/PendingDoubleClick.h"
 #include "ui/pianoroll/DisplayedTimeline.h"
 #include "ui/pianoroll/EditClipboard.h"
 #include "ui/pianoroll/PianoRollViewport.h"
@@ -15,6 +16,7 @@
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
+#include <optional>
 #include <set>
 
 class ArrangementPanel : public juce::Component, private MidiSequence::Listener
@@ -58,6 +60,7 @@ public:
     std::function<void(int tick)> onPlayheadMoved;
     std::function<void(int startTick, int endTick)> onLoopRegionChanged;
     std::function<void()> onTimeSignaturePreviewChanged;
+    std::function<void(int tick)> onEditRequested;
 
     void resized() override;
     void paintOverChildren(juce::Graphics& g) override;
@@ -90,6 +93,7 @@ private:
     PianoRollViewport lanesViewport;
     ZoomStrip horizontalZoomStrip{ZoomStrip::Horizontal};
     MidiSequence* sequence = nullptr;
+    std::optional<PendingDoubleClick> pendingDoubleClick;
     int contentBeats;
     int trackListWidth = TrackListComponent::preferredWidth;
     int trackListWidthOnDragStart = TrackListComponent::preferredWidth;
