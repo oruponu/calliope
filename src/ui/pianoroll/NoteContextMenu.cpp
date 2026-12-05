@@ -17,6 +17,7 @@ void show(juce::ApplicationCommandManager& commandManager, juce::Point<int> scre
     menu.addCommandItem(&commandManager, AppCommands::transposeNotes);
     menu.addCommandItem(&commandManager, AppCommands::changeNoteVelocity);
     menu.addCommandItem(&commandManager, AppCommands::changeNoteLength);
+    menu.addCommandItem(&commandManager, AppCommands::legatoNotes);
 
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({screenPosition.x, screenPosition.y, 1, 1}));
 }
