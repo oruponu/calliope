@@ -3,6 +3,7 @@
 #include "model/MidiSequence.h"
 #include "ui/pianoroll/DisplayedTimeline.h"
 #include "ui/pianoroll/TimelineGeometry.h"
+#include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <set>
 
@@ -19,7 +20,12 @@ public:
     // The x of the tick in the lanes, whose left edge is the timeline's start.
     int laneX(int tick) const;
 
+    std::function<void(int row, const juce::ModifierKeys& mods)> onRowPressed;
+    std::function<void()> onRowReleased;
+
     void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
 
 private:
     void notesChanged(int trackIndex) override;

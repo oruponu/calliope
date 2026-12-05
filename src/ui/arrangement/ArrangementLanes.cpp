@@ -64,6 +64,22 @@ int ArrangementLanes::laneX(int tick) const
     return geometry.tickToX(tick) - geometry.timelineStartX();
 }
 
+void ArrangementLanes::mouseDown(const juce::MouseEvent& e)
+{
+    if (sequence == nullptr || e.mods.isPopupMenu() || !onRowPressed)
+        return;
+
+    const int row = e.y / TrackRowMetrics::trackRowHeight;
+    if (e.y >= 0 && row < sequence->getNumTracks())
+        onRowPressed(row, e.mods);
+}
+
+void ArrangementLanes::mouseUp(const juce::MouseEvent&)
+{
+    if (onRowReleased)
+        onRowReleased();
+}
+
 void ArrangementLanes::paint(juce::Graphics& g)
 {
     g.fillAll(calliope::theme::surface::bg2);
