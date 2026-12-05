@@ -341,6 +341,13 @@ bool ArrangementPanel::keyPressed(const juce::KeyPress& key)
 {
     if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey)
         return strips.deleteSelection();
+
+    // Goes to the lanes' vertical scroll bar alone, since the lanes' viewport would scroll sideways when that bar is
+    // hidden. The track list follows the lanes.
+    auto& verticalScrollBar = lanesViewport.getVerticalScrollBar();
+    if (key == juce::KeyPress::pageUpKey || key == juce::KeyPress::pageDownKey || key == juce::KeyPress::homeKey ||
+        key == juce::KeyPress::endKey)
+        return verticalScrollBar.isVisible() && verticalScrollBar.keyPressed(key);
     return false;
 }
 
