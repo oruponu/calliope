@@ -20,6 +20,7 @@ MainComponent::MainComponent()
 
     audio.getPlaybackEngine().setSequence(&document.getSequence());
 
+    displayedTimeline.setSequence(&document.getSequence());
     pianoRollPanel.setSequence(&document.getSequence());
 
     pianoRollPanel.getPianoRoll().onNotePreview = [this](const MidiNote& note)
@@ -36,22 +37,23 @@ MainComponent::MainComponent()
     };
     addAndMakeVisible(pianoRollPanel);
 
-    trackListPanel.setSequence(&document.getSequence());
-    addAndMakeVisible(trackListPanel);
-    trackListPanel.getTrackList().pluginNameForTrack = [this](int trackIndex)
+    arrangementPanel.setSequence(&document.getSequence());
+    arrangementPanel.setSelectedTracks(0, {0});
+    addAndMakeVisible(arrangementPanel);
+    arrangementPanel.getTrackList().pluginNameForTrack = [this](int trackIndex)
     { return audio.getPluginHost().getPluginName(document.getSequence().getTrack(trackIndex).getId()); };
-    trackListPanel.getTrackList().onEditorButtonClicked = [this](int trackIndex)
+    arrangementPanel.getTrackList().onEditorButtonClicked = [this](int trackIndex)
     { editorController.showEditor(document.getSequence().getTrack(trackIndex).getId()); };
-    trackListPanel.getTrackList().onPluginLabelClicked = [this](int trackIndex)
+    arrangementPanel.getTrackList().onPluginLabelClicked = [this](int trackIndex)
     { trackOutput.showOutputMenu(trackIndex); };
+    arrangementPanel.onTimeSignaturePreviewChanged = [this] { pianoRollPanel.getPianoRoll().repaint(); };
 
-    addAndMakeVisible(trackListDivider);
-    trackListDivider.onDragStart = [this]() { trackListWidthOnDragStart = trackListWidth; };
-    trackListDivider.onDrag = [this](int deltaX)
+    addAndMakeVisible(arrangementDivider);
+    arrangementDivider.onDragStart = [this]() { arrangementHeightOnDragStart = arrangementFrame.getHeight(); };
+    arrangementDivider.onDrag = [this](int deltaY)
     {
-        int minW = 80;
-        int maxW = juce::jmax(minW, getWidth() - 2 * panelGap - eventListWidth - 200);
-        trackListWidth = juce::jlimit(minW, maxW, trackListWidthOnDragStart + deltaX);
+        const int columnHeight = pianoRollFrame.getBottom() - arrangementFrame.getY();
+        arrangementHeight = limitArrangementHeight(arrangementHeightOnDragStart + deltaY, columnHeight);
         resized();
     };
 
@@ -60,7 +62,7 @@ MainComponent::MainComponent()
     eventListDivider.onDrag = [this](int deltaX)
     {
         int minW = 80;
-        int maxW = juce::jmax(minW, getWidth() - 2 * panelGap - trackListWidth - 200);
+        int maxW = juce::jmax(minW, getWidth() - 2 * panelGap - 400);
         eventListWidth = juce::jlimit(minW, maxW, eventListWidthOnDragStart - deltaX);
         resized();
     };
@@ -88,14 +90,21 @@ MainComponent::MainComponent()
     { pianoRollPanel.getPianoRoll().recordedNotesCommitted(committed); };
     transportBar.setMetronomeActive(audio.getPlaybackEngine().isMetronomeEnabled());
 
-    pianoRollPanel.onGridDivisionChanged = [this](GridDivision) { updateInputQuantize(); };
+    arrangementPanel.setGridDivision(pianoRollPanel.getGridDivision());
+    arrangementPanel.setSnapEnabled(pianoRollPanel.isSnapEnabled());
+    pianoRollPanel.onGridDivisionChanged = [this](GridDivision division)
+    {
+        updateInputQuantize();
+        arrangementPanel.setGridDivision(division);
+    };
+    pianoRollPanel.onSnapChanged = [this](bool enabled) { arrangementPanel.setSnapEnabled(enabled); };
     inputQuantizeEnabled = getAppProperties().getUserSettings()->getBoolValue("inputQuantizeEnabled", false);
     updateInputQuantize();
 
     transportBar.updateDisplay();
 
     eventList.setWantsKeyboardFocus(true);
-    addAndMakeVisible(trackListFrame);
+    addAndMakeVisible(arrangementFrame);
     addAndMakeVisible(pianoRollFrame);
     addAndMakeVisible(eventListFrame);
     updateFocusBorder();
@@ -105,7 +114,7 @@ MainComponent::MainComponent()
     setWantsKeyboardFocus(true);
     setSize(1280, 800);
 
-    pianoRollPanel.scrollToMiddleC(getHeight() / 2);
+    pianoRollPanel.scrollToMiddleC();
 
     // Asks once the main window is showing.
     juce::MessageManager::callAsync(
@@ -141,7 +150,7 @@ void MainComponent::paint(juce::Graphics& g)
     g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
 
     g.setColour(surface::bg2);
-    for (auto* frame : {&trackListFrame, &pianoRollFrame, &eventListFrame})
+    for (auto* frame : {&arrangementFrame, &pianoRollFrame, &eventListFrame})
         g.fillRect(frame->getBounds());
 }
 
@@ -152,7 +161,11 @@ void MainComponent::paintOverChildren(juce::Graphics& g)
 
     using namespace calliope::theme;
     const float outset = panelGap * 0.5f;
-    auto area = trackListFrame.getBounds().getUnion(eventListFrame.getBounds()).toFloat().expanded(outset);
+    auto area = arrangementFrame.getBounds()
+                    .getUnion(pianoRollFrame.getBounds())
+                    .getUnion(eventListFrame.getBounds())
+                    .toFloat()
+                    .expanded(outset);
     const float cornerRadius = radius::r3 + outset;
     g.setColour(surface::press);
     g.fillRoundedRectangle(area, cornerRadius);
@@ -167,21 +180,37 @@ void MainComponent::resized()
     transportBar.setBounds(area.removeFromBottom(transportBarHeight));
     area.reduce(panelGap, panelGap);
 
-    int clampedTrackListW = juce::jlimit(80, juce::jmax(80, area.getWidth() - eventListWidth - 200), trackListWidth);
-    auto trackListColumn = area.removeFromLeft(clampedTrackListW);
-    trackListFrame.setBounds(trackListColumn);
-    trackListColumn.reduce(panelPadding, panelPadding);
-    trackListPanel.setBounds(trackListColumn);
-    trackListDivider.setBounds(area.removeFromLeft(panelGap));
-    int clampedEventListW = juce::jlimit(80, juce::jmax(80, area.getWidth() - 200), eventListWidth);
+    int clampedEventListW = juce::jlimit(80, juce::jmax(80, area.getWidth() - 400), eventListWidth);
     auto eventListColumn = area.removeFromRight(clampedEventListW);
     eventListFrame.setBounds(eventListColumn);
     eventListColumn.reduce(panelPadding, panelPadding);
     eventList.setBounds(eventListColumn);
     eventListDivider.setBounds(area.removeFromRight(panelGap));
+
+    const int columnHeight = area.getHeight();
+    const int clampedArrangementH =
+        limitArrangementHeight(arrangementHeight.value_or(juce::roundToInt(columnHeight * 0.4f)), columnHeight);
+    auto arrangementArea = area.removeFromTop(clampedArrangementH);
+    arrangementFrame.setBounds(arrangementArea);
+    arrangementArea.reduce(panelPadding, panelPadding);
+    arrangementPanel.setBounds(arrangementArea);
+    arrangementDivider.setBounds(area.removeFromTop(panelGap));
     pianoRollFrame.setBounds(area);
     area.reduce(panelPadding, panelPadding);
     pianoRollPanel.setBounds(area);
+}
+
+int MainComponent::limitArrangementHeight(int height, int columnHeight) const
+{
+    const int minHeight = arrangementPanel.minimumHeight() + 2 * panelPadding;
+    const int maxHeight = columnHeight - panelGap - pianoRollPanel.minimumHeight() - 2 * panelPadding;
+    return juce::jlimit(minHeight, juce::jmax(minHeight, maxHeight), height);
+}
+
+int MainComponent::getMinimumHeight() const
+{
+    return menuBarHeight + transportBarHeight + 2 * panelGap + arrangementPanel.minimumHeight() +
+           pianoRollPanel.minimumHeight() + panelGap + 4 * panelPadding;
 }
 
 void MainComponent::parentHierarchyChanged()
@@ -213,9 +242,9 @@ void MainComponent::globalFocusChanged(juce::Component* focusedComponent)
     { return &panel == focusedComponent || panel.isParentOf(focusedComponent); };
 
     FocusPanel detected = focusedPanel;
-    if (trackListPanel.claimsFocus(focusedComponent))
+    if (arrangementPanel.claimsFocus(focusedComponent))
     {
-        detected = FocusPanel::TrackList;
+        detected = FocusPanel::Arrangement;
     }
     else if (pianoRollPanel.claimsFocus(focusedComponent))
     {
@@ -264,10 +293,12 @@ void MainComponent::getCommandInfo(juce::CommandID commandID, juce::ApplicationC
         break;
     case AppCommands::cut:
     case AppCommands::copy:
-        result.setActive(pianoRollPanel.canCutOrCopy());
+        result.setActive(focusedPanel == FocusPanel::Arrangement ? arrangementPanel.canCutOrCopy()
+                                                                 : pianoRollPanel.canCutOrCopy());
         break;
     case AppCommands::paste:
-        result.setActive(pianoRollPanel.canPaste());
+        result.setActive(focusedPanel == FocusPanel::Arrangement ? arrangementPanel.canPaste()
+                                                                 : pianoRollPanel.canPaste());
         break;
     case AppCommands::selectAll:
         result.setActive(focusedPanel == FocusPanel::PianoRoll && pianoRollPanel.canSelectAll());
@@ -366,23 +397,33 @@ bool MainComponent::perform(const InvocationInfo& info)
         return true;
     case AppCommands::undo:
         document.getHistory().undo();
-        trackListPanel.getTrackList().refresh();
+        arrangementPanel.getTrackList().refresh();
         pianoRollPanel.deselectNotes();
         return true;
     case AppCommands::redo:
         document.getHistory().redo();
-        trackListPanel.getTrackList().refresh();
+        arrangementPanel.getTrackList().refresh();
         pianoRollPanel.deselectNotes();
         return true;
     case AppCommands::cut:
-        pianoRollPanel.cut();
+        if (focusedPanel == FocusPanel::Arrangement)
+            arrangementPanel.cut();
+        else
+            pianoRollPanel.cut();
         return true;
     case AppCommands::copy:
-        pianoRollPanel.copy();
+        if (focusedPanel == FocusPanel::Arrangement)
+            arrangementPanel.copy();
+        else
+            pianoRollPanel.copy();
         return true;
     case AppCommands::paste:
     {
-        pianoRollPanel.paste(static_cast<int>(audio.getPlaybackEngine().getCurrentTick()));
+        const int tick = static_cast<int>(audio.getPlaybackEngine().getCurrentTick());
+        if (focusedPanel == FocusPanel::Arrangement)
+            arrangementPanel.paste(tick);
+        else
+            pianoRollPanel.paste(tick);
         return true;
     }
     case AppCommands::selectAll:
@@ -423,10 +464,16 @@ bool MainComponent::perform(const InvocationInfo& info)
             pianoRollPanel.scrollViewRight();
         return true;
     case AppCommands::zoomInHorizontal:
-        pianoRollPanel.zoomInHorizontally();
+        if (focusedPanel == FocusPanel::Arrangement)
+            arrangementPanel.zoomInHorizontally();
+        else
+            pianoRollPanel.zoomInHorizontally();
         return true;
     case AppCommands::zoomOutHorizontal:
-        pianoRollPanel.zoomOutHorizontally();
+        if (focusedPanel == FocusPanel::Arrangement)
+            arrangementPanel.zoomOutHorizontally();
+        else
+            pianoRollPanel.zoomOutHorizontally();
         return true;
     case AppCommands::zoomInVertical:
         pianoRollPanel.zoomInVertically();
@@ -435,7 +482,10 @@ bool MainComponent::perform(const InvocationInfo& info)
         pianoRollPanel.zoomOutVertically();
         return true;
     case AppCommands::zoomReset:
-        pianoRollPanel.resetZoom();
+        if (focusedPanel == FocusPanel::Arrangement)
+            arrangementPanel.resetZoom();
+        else
+            pianoRollPanel.resetZoom();
         return true;
     case AppCommands::toggleLoop:
         transportBar.toggleLoop();
@@ -535,7 +585,7 @@ void MainComponent::updateInputQuantize()
 
 void MainComponent::updateFocusBorder()
 {
-    trackListFrame.setFocused(focusedPanel == FocusPanel::TrackList);
+    arrangementFrame.setFocused(focusedPanel == FocusPanel::Arrangement);
     pianoRollFrame.setFocused(focusedPanel == FocusPanel::PianoRoll);
     eventListFrame.setFocused(focusedPanel == FocusPanel::EventList);
 }
@@ -565,19 +615,24 @@ void MainComponent::onSequenceLoaded()
 
     const auto allTracks = std::views::iota(0, document.getSequence().getNumTracks()) | std::ranges::to<std::set>();
 
+    displayedTimeline.setSequence(&document.getSequence());
     pianoRollPanel.setSequence(&document.getSequence());
     pianoRollPanel.setSelectedTracks(0, allTracks);
     pianoRollPanel.setPlayheadTick(0);
     pianoRollPanel.setLoopRegion(false, 0, 0);
     transportBar.updateDisplay();
 
-    trackListPanel.setSequence(&document.getSequence());
+    arrangementPanel.setSequence(&document.getSequence());
+    arrangementPanel.setSelectedTracks(0, allTracks);
+    arrangementPanel.setPlayheadTick(0);
+    arrangementPanel.setLoopRegion(false, 0, 0);
+    arrangementPanel.scrollToStart();
 
     eventList.setSequence(&document.getSequence());
     eventList.setSelectedTracks(allTracks);
     eventList.setPlayheadTick(0);
 
-    pianoRollPanel.scrollToMiddleC(getHeight() / 2);
+    pianoRollPanel.scrollToMiddleC();
 }
 
 void MainComponent::updateTitleBar()

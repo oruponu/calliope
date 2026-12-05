@@ -1,4 +1,5 @@
 #include "app/SelectionLinks.h"
+#include "ui/arrangement/ArrangementPanel.h"
 #include "ui/eventlist/EventListComponent.h"
 #include "ui/pianoroll/PianoRollPanel.h"
 #include "ui/tracklist/TrackListComponent.h"
@@ -6,8 +7,9 @@
 #include <utility>
 
 SelectionLinks::SelectionLinks(PianoRollPanel& pianoRollPanelRef, EventListComponent& eventListRef,
-                               TrackListComponent& trackListRef, std::function<void()> trackSelectionChangedCallback)
-    : pianoRollPanel(pianoRollPanelRef), eventList(eventListRef), trackList(trackListRef),
+                               ArrangementPanel& arrangementPanelRef,
+                               std::function<void()> trackSelectionChangedCallback)
+    : pianoRollPanel(pianoRollPanelRef), eventList(eventListRef), arrangementPanel(arrangementPanelRef),
       trackSelectionChanged(std::move(trackSelectionChangedCallback))
 {
     pianoRollPanel.getPianoRoll().onNoteSelectionChanged = [this](const auto& selected)
@@ -23,11 +25,12 @@ SelectionLinks::SelectionLinks(PianoRollPanel& pianoRollPanelRef, EventListCompo
     { pianoRollPanel.getControllerLane().clearPointSelection(); };
     pianoRollPanel.getPianoRoll().onNoteDragPreviewChanged = [this](const auto& preview)
     { eventList.setNoteDragPreview(preview); };
-    trackList.onTrackSelected = [this](int activeIdx, const std::set<int>& selected)
+    arrangementPanel.getTrackList().onTrackSelected = [this](int activeIdx, const std::set<int>& selected)
     {
         pianoRollPanel.getPianoRoll().setSelectedTracks(activeIdx, selected);
         pianoRollPanel.getControllerLane().setSelectedTracks(activeIdx, selected);
         eventList.setSelectedTracks(selected);
+        arrangementPanel.setSelectedTracks(activeIdx, selected);
         trackSelectionChanged();
     };
     pianoRollPanel.getControllerLane().onNoteDragPreviewChanged = [this](const auto& preview)

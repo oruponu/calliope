@@ -6,6 +6,7 @@
 #include "model/grid/TimelineGrid.h"
 #include "model/notation/GmPrograms.h"
 #include "session/LayeredNoteEdits.h"
+#include "ui/pianoroll/ContentBeats.h"
 #include "ui/pianoroll/ControllerLaneScale.h"
 #include "ui/pianoroll/DragValueTip.h"
 #include "ui/pianoroll/DragValueTipPainter.h"
@@ -72,22 +73,7 @@ void ControllerLaneComponent::setSequence(MidiSequence* seq)
     if (sequence != nullptr)
         sequence->addListener(this);
 
-    contentBeats = 16;
-    if (sequence && sequence->getNumTracks() > 0)
-    {
-        int lastTick = 0;
-        for (int t = 0; t < sequence->getNumTracks(); ++t)
-        {
-            const auto& track = sequence->getTrack(t);
-            for (int i = 0; i < track.getNumNotes(); ++i)
-            {
-                int end = track.getNote(i).endTick();
-                if (end > lastTick)
-                    lastTick = end;
-            }
-        }
-        contentBeats = std::max(contentBeats, lastTick / sequence->getTimeline().getTicksPerQuarterNote() + 4);
-    }
+    contentBeats = initialContentBeats(sequence);
 
     updateSize();
     repaint();

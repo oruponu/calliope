@@ -2,6 +2,7 @@
 
 #include "model/MidiSequence.h"
 #include "ui/tracklist/TrackNameEditor.h"
+#include "ui/tracklist/TrackRowMetrics.h"
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <optional>
@@ -29,6 +30,9 @@ public:
     std::function<void(int trackIndex)> onEditorButtonClicked;
     std::function<void(int trackIndex)> onChannelLabelClicked;
     std::function<void()> onAddTrackRequested;
+    std::function<void()> onRowPressed;
+    // Returns true when it used the remove-tracks key for another selection, so the tracks stay.
+    std::function<bool()> onRemoveKeyPressed;
     std::function<void(int trackIndex)> onInsertTrackRequested;
     std::function<void(const std::set<int>& trackIndices)> onDuplicateTracksRequested;
     std::function<void(const std::set<int>& trackIndices)> onRemoveTracksRequested;
@@ -41,9 +45,11 @@ public:
     void mouseUp(const juce::MouseEvent& e) override;
     void mouseDoubleClick(const juce::MouseEvent& e) override;
     bool keyPressed(const juce::KeyPress& key) override;
+    bool keyStateChanged(bool isKeyDown) override;
+    void focusGained(FocusChangeType cause) override;
 
-    static constexpr int trackRowHeight = 48;
-    static constexpr int addButtonRowHeight = 44;
+    static constexpr int trackRowHeight = TrackRowMetrics::trackRowHeight;
+    static constexpr int addButtonRowHeight = TrackRowMetrics::addButtonRowHeight;
     static constexpr int preferredWidth = 248;
 
 private:
@@ -68,6 +74,7 @@ private:
     bool canRemoveTracks(const std::set<int>& indices) const;
     void requestRemoveTracks(const std::set<int>& indices);
     void notifySelectionChanged();
+    void forgetRemoveKeyOnceReleased();
     bool reconcileSelectionWithTracks();
 
     void beginEditingName(int rowIndex);
@@ -83,6 +90,9 @@ private:
     // dragged together, and only selects that track alone when released without dragging.
     bool selectAloneOnRelease = false;
     std::optional<int> dropGap;
+    // Set while the remove-tracks key that onRemoveKeyPressed used is held, so that its key repeats do
+    // not go on to remove the tracks.
+    bool removeKeyUsedElsewhere = false;
     std::unique_ptr<TrackNameEditor> nameEditor;
     int editingRow = -1;
 };

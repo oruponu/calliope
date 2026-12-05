@@ -76,3 +76,12 @@ TEST_CASE("with snapping off inverting turns it on", "[ui][geometry]")
     CHECK_FALSE(geometry.snaps(false));
     CHECK(geometry.snaps(true));
 }
+
+TEST_CASE("the timeline start can move", "[ui][geometry]")
+{
+    auto geometry = makeGeometry();
+    geometry.setTimelineStartX(250);
+    CHECK(geometry.timelineStartX() == 250);
+    CHECK(geometry.tickToX(480) == 330);
+    CHECK(geometry.xToTick(330) == 480);
+}

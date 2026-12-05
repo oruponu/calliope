@@ -133,6 +133,8 @@ target_sources(Calliope PRIVATE
     src/session/MidiThruSync.cpp
     src/session/PlaybackSync.cpp
     src/session/Recorder.cpp
+    src/ui/arrangement/ArrangementLanes.cpp
+    src/ui/arrangement/ArrangementPanel.cpp
     src/ui/commands/AppCommands.cpp
     src/ui/eventlist/EditableRows.cpp
     src/ui/eventlist/EventListComponent.cpp
@@ -154,6 +156,7 @@ target_sources(Calliope PRIVATE
     src/ui/noteedit/NoteEditLauncher.cpp
     src/ui/noteedit/NoteEditValueText.cpp
     src/ui/noteedit/NoteLengthPresets.cpp
+    src/ui/pianoroll/ContentBeats.cpp
     src/ui/pianoroll/ControllerLaneComponent.cpp
     src/ui/pianoroll/ControllerValueEditor.cpp
     src/ui/pianoroll/DragValueTipPainter.cpp
@@ -188,7 +191,6 @@ target_sources(Calliope PRIVATE
     src/ui/time/TimeRangeInput.cpp
     src/ui/tracklist/TrackListActions.cpp
     src/ui/tracklist/TrackListComponent.cpp
-    src/ui/tracklist/TrackListPanel.cpp
     src/ui/transport/MetronomeSettingsComponent.cpp
     src/ui/transport/MetronomeSettingsController.cpp
     src/ui/transport/TransportBarComponent.cpp
