@@ -13,12 +13,7 @@
 #include "ui/pianoroll/DisplayedTimeline.h"
 #include "ui/pianoroll/EditClipboard.h"
 #include "ui/pianoroll/TimelineGeometry.h"
-#include "ui/pianoroll/strips/ChordStrip.h"
-#include "ui/pianoroll/strips/KeySignatureStrip.h"
-#include "ui/pianoroll/strips/LoopStrip.h"
-#include "ui/pianoroll/strips/RulerStrip.h"
-#include "ui/pianoroll/strips/TempoTrackStrip.h"
-#include "ui/pianoroll/strips/TimeSignatureStrip.h"
+#include "ui/pianoroll/strips/TimelineStripStack.h"
 #include "undo/UndoHistory.h"
 #include <functional>
 #include <juce_data_structures/juce_data_structures.h>
@@ -83,25 +78,13 @@ public:
     void selectAllNotes();
     void nudgeSelectedNotesPitch(int deltaNote);
     void nudgeSelectedNotesTime(int deltaTick);
-    void deleteSelectedTempoPoints();
-    void deleteSelectedTimeSignatures();
-    void deleteSelectedKeySignatures();
-    void deleteSelectedChords();
     bool duplicateSelectedNotesWithPitchOffset(int deltaNote);
     void moveSelectionToAdjacentNote(int direction);
     void copySelection();
     void cutSelection();
     void paste(int atTick);
-    bool hasSelection() const
-    {
-        return !selectedNotes.empty() || tempoStrip.hasSelection() || timeSigStrip.hasSelection() ||
-               keyStrip.hasSelection() || chordStrip.hasSelection();
-    }
-    bool hasClipboardContent() const
-    {
-        return clipboard.hasNotes() || clipboard.hasTempoPoints() || clipboard.hasTimeSignatures() ||
-               clipboard.hasKeySignatures() || clipboard.hasChords();
-    }
+    bool hasSelection() const { return !selectedNotes.empty() || strips.hasSelection(); }
+    bool hasClipboardContent() const { return clipboard.hasNotes() || strips.canPaste(); }
     bool hasSelectedNotes() const { return !selectedNotes.empty(); }
     const std::set<NoteRef>& getSelectedNotes() const { return selectedNotes; }
     std::vector<std::pair<NoteRef, MidiNote>> selectedEditableNotes() const;
@@ -125,14 +108,7 @@ public:
     static constexpr int defaultBeatWidth = 80;
     static constexpr int totalNotes = 128;
     static constexpr int snapTicks = 480;
-    static constexpr int loopStripHeight = LoopStrip::height;
-    static constexpr int rulerHeight = RulerStrip::height;
-    static constexpr int tempoTrackHeight = TempoTrackStrip::height;
-    static constexpr int timeSignatureTrackHeight = TimeSignatureStrip::height;
-    static constexpr int keySignatureTrackHeight = KeySignatureStrip::height;
-    static constexpr int chordTrackHeight = ChordStrip::height;
-    static constexpr int gridTopOffset = loopStripHeight + rulerHeight + tempoTrackHeight + timeSignatureTrackHeight +
-                                         keySignatureTrackHeight + chordTrackHeight;
+    static constexpr int gridTopOffset = TimelineStripStack::height;
     static constexpr int resizeEdgeWidth = 6;
 
     static constexpr int minBeatWidth = 4;
@@ -223,10 +199,6 @@ private:
     // Needs a non-empty selection.
     NoteRef selectionAnchor() const;
     void clearNoteSelection();
-    void clearTempoSelection();
-    void clearTimeSignatureSelection();
-    void clearKeySignatureSelection();
-    void clearChordSelection();
     void drawRubberBand(juce::Graphics& g);
     std::vector<NoteRef> findNotesInRect(const juce::Rectangle<int>& rect) const;
 
@@ -313,12 +285,7 @@ private:
     int contentBeats = 0;
 
     EditClipboard& clipboard;
-    LoopStrip loopStrip{geometry, displayedTimeline};
-    RulerStrip ruler{geometry, displayedTimeline};
-    TempoTrackStrip tempoStrip{geometry, displayedTimeline, clipboard, undoHistory};
-    TimeSignatureStrip timeSigStrip{geometry, displayedTimeline, clipboard, undoHistory};
-    KeySignatureStrip keyStrip{geometry, displayedTimeline, clipboard, undoHistory};
-    ChordStrip chordStrip{geometry, displayedTimeline, clipboard, undoHistory};
+    TimelineStripStack strips{geometry, displayedTimeline, clipboard, undoHistory};
 
     MidiNote previewNote;
     bool isPreviewing = false;

@@ -21,79 +21,37 @@
 PianoRollComponent::PianoRollComponent(UndoHistory& undoHistoryRef, EditClipboard& clipboardRef)
     : undoHistory(undoHistoryRef), clipboard(clipboardRef)
 {
-    addAndMakeVisible(loopStrip);
-    loopStrip.onLoopRegionChanged = [this](int startTick, int endTick)
+    addAndMakeVisible(strips);
+    strips.onLoopRegionChanged = [this](int startTick, int endTick)
     {
         setLoopRegion(loopEnabled, startTick, endTick);
         if (onLoopRegionChanged)
             onLoopRegionChanged(startTick, endTick);
     };
-    addAndMakeVisible(ruler);
-    ruler.onSeek = [this](int tick)
+    strips.onSeek = [this](int tick)
     {
         setPlayheadTick(tick);
         if (onPlayheadMoved)
             onPlayheadMoved(tick);
     };
-    ruler.onWheelZoom = [this](const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+    strips.onRulerWheel = [this](const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
     {
         if (onRulerWheel)
             onRulerWheel(e, w);
     };
-    ruler.onDragZoom = [this](const juce::MouseEvent& e, int deltaY)
+    strips.onRulerDrag = [this](const juce::MouseEvent& e, int deltaY)
     {
         if (onRulerDrag)
             onRulerDrag(e, deltaY);
     };
-    addAndMakeVisible(tempoStrip);
-    tempoStrip.onSelectionTaken = [this]
+    strips.onSelectionTaken = [this]
     {
         clearNoteSelection();
         if (onSelectionTaken)
             onSelectionTaken();
-        timeSigStrip.clearTimeSignatureSelection();
-        keyStrip.clearKeySignatureSelection();
-        chordStrip.clearChordSelection();
         repaint();
     };
-    addAndMakeVisible(timeSigStrip);
-    timeSigStrip.onSelectionTaken = [this]
-    {
-        clearNoteSelection();
-        if (onSelectionTaken)
-            onSelectionTaken();
-        tempoStrip.clearTempoSelection();
-        keyStrip.clearKeySignatureSelection();
-        chordStrip.clearChordSelection();
-        repaint();
-    };
-    timeSigStrip.onTimeSignaturePreview = [this](const std::vector<TimeSignatureChange>* preview)
-    {
-        displayedTimeline.setTimeSignaturePreview(preview);
-        repaint();
-    };
-    addAndMakeVisible(keyStrip);
-    keyStrip.onSelectionTaken = [this]
-    {
-        clearNoteSelection();
-        if (onSelectionTaken)
-            onSelectionTaken();
-        tempoStrip.clearTempoSelection();
-        timeSigStrip.clearTimeSignatureSelection();
-        chordStrip.clearChordSelection();
-        repaint();
-    };
-    addAndMakeVisible(chordStrip);
-    chordStrip.onSelectionTaken = [this]
-    {
-        clearNoteSelection();
-        if (onSelectionTaken)
-            onSelectionTaken();
-        tempoStrip.clearTempoSelection();
-        timeSigStrip.clearTimeSignatureSelection();
-        keyStrip.clearKeySignatureSelection();
-        repaint();
-    };
+    strips.onTimeSignaturePreviewChanged = [this] { repaint(); };
 }
 
 PianoRollComponent::~PianoRollComponent()
@@ -109,12 +67,7 @@ void PianoRollComponent::setSequence(MidiSequence* seq)
     sequence = seq;
     displayedTimeline.setSequence(seq);
     geometry.setTicksPerQuarterNote(sequence != nullptr ? sequence->getTimeline().getTicksPerQuarterNote() : 0);
-    loopStrip.setSequence(seq);
-    ruler.setSequence(seq);
-    tempoStrip.setSequence(seq);
-    timeSigStrip.setSequence(seq);
-    keyStrip.setSequence(seq);
-    chordStrip.setSequence(seq);
+    strips.setSequence(seq);
     if (sequence != nullptr)
         sequence->addListener(this);
 
@@ -168,12 +121,7 @@ void PianoRollComponent::setPlayheadTick(double tick)
                 if (t.ref.isRecorded())
                     repaint(left, noteToY(t.noteNumber + moving->deltaNote), right - left + 2, noteHeight);
     }
-    loopStrip.setPlayheadTick(tick);
-    ruler.setPlayheadTick(tick);
-    tempoStrip.setPlayheadTick(tick);
-    timeSigStrip.setPlayheadTick(tick);
-    keyStrip.setPlayheadTick(tick);
-    chordStrip.setPlayheadTick(tick);
+    strips.setPlayheadTick(tick);
 }
 
 void PianoRollComponent::setRecordingLayer(const RecordingLayer* layer, RecordingLayerEditor* editor)
@@ -269,12 +217,7 @@ void PianoRollComponent::setLoopRegion(bool enabled, int startTick, int endTick)
     loopStartTick = startTick;
     loopEndTick = endTick;
     repaint();
-    loopStrip.setLoopRegion(enabled, startTick, endTick);
-    ruler.setLoopRegion(enabled, startTick, endTick);
-    tempoStrip.setLoopRegion(enabled, startTick, endTick);
-    timeSigStrip.setLoopRegion(enabled, startTick, endTick);
-    keyStrip.setLoopRegion(enabled, startTick, endTick);
-    chordStrip.setLoopRegion(enabled, startTick, endTick);
+    strips.setLoopRegion(enabled, startTick, endTick);
 }
 
 void PianoRollComponent::setSelectedTracks(int activeIndex, const std::set<int>& selectedIndices)
@@ -291,10 +234,7 @@ void PianoRollComponent::setSelectedNotes(const std::set<NoteRef>& notes)
 {
     if (!notes.empty())
     {
-        clearTempoSelection();
-        clearTimeSignatureSelection();
-        clearKeySignatureSelection();
-        clearChordSelection();
+        strips.clearSelection();
         if (onSelectionTaken)
             onSelectionTaken();
     }
@@ -308,10 +248,7 @@ void PianoRollComponent::setSelectedNotes(const std::set<NoteRef>& notes)
 void PianoRollComponent::clearSelection()
 {
     clearNoteSelection();
-    clearTempoSelection();
-    clearTimeSignatureSelection();
-    clearKeySignatureSelection();
-    clearChordSelection();
+    strips.clearSelection();
     repaint();
 }
 
@@ -322,26 +259,8 @@ int PianoRollComponent::getActiveTrackIndex() const
 
 bool PianoRollComponent::deleteSelection()
 {
-    if (tempoStrip.hasSelection())
-    {
-        deleteSelectedTempoPoints();
+    if (strips.deleteSelection())
         return true;
-    }
-    if (timeSigStrip.hasSelection())
-    {
-        deleteSelectedTimeSignatures();
-        return true;
-    }
-    if (keyStrip.hasSelection())
-    {
-        deleteSelectedKeySignatures();
-        return true;
-    }
-    if (chordStrip.hasSelection())
-    {
-        deleteSelectedChords();
-        return true;
-    }
     if (selectedNotes.empty())
         return false;
     deleteSelectedNotes();
@@ -458,10 +377,7 @@ void PianoRollComponent::pasteNotes(int atTick)
         notesToAdd.push_back(n);
     }
 
-    clearTempoSelection();
-    clearTimeSignatureSelection();
-    clearKeySignatureSelection();
-    clearChordSelection();
+    strips.clearSelection();
     selectedNotes.clear();
 
     undoHistory.beginNewTransaction("Paste Notes");
@@ -481,10 +397,7 @@ void PianoRollComponent::selectAllNotes()
     if (!sequence || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks())
         return;
 
-    clearTempoSelection();
-    clearTimeSignatureSelection();
-    clearKeySignatureSelection();
-    clearChordSelection();
+    strips.clearSelection();
     selectedNotes.clear();
     for (const auto& [ref, note] : editableNotes().onTrack(activeTrackIndex))
         selectedNotes.insert(ref);
@@ -587,26 +500,6 @@ void PianoRollComponent::applyNoteEdits(const std::vector<NoteEdit>& edits, cons
     repaint();
 }
 
-void PianoRollComponent::deleteSelectedTempoPoints()
-{
-    tempoStrip.deleteSelectedTempoPoints();
-}
-
-void PianoRollComponent::deleteSelectedTimeSignatures()
-{
-    timeSigStrip.deleteSelectedTimeSignatures();
-}
-
-void PianoRollComponent::deleteSelectedKeySignatures()
-{
-    keyStrip.deleteSelectedKeySignatures();
-}
-
-void PianoRollComponent::deleteSelectedChords()
-{
-    chordStrip.deleteSelectedChords();
-}
-
 bool PianoRollComponent::duplicateSelectedNotesWithPitchOffset(int deltaNote)
 {
     if (!sequence || selectedNotes.empty() || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks())
@@ -700,10 +593,7 @@ void PianoRollComponent::moveSelectionToAdjacentNote(int direction)
     }
 
     const NoteRef target = order[static_cast<size_t>(targetPos)];
-    clearTempoSelection();
-    clearTimeSignatureSelection();
-    clearKeySignatureSelection();
-    clearChordSelection();
+    strips.clearSelection();
     selectedNotes.clear();
     selectedNotes.insert(target);
     selectedNote = target;
@@ -722,68 +612,26 @@ void PianoRollComponent::moveSelectionToAdjacentNote(int direction)
 
 void PianoRollComponent::copySelection()
 {
-    if (tempoStrip.hasSelection())
-        tempoStrip.copySelectedTempoPoints();
-    else if (timeSigStrip.hasSelection())
-        timeSigStrip.copySelectedTimeSignatures();
-    else if (keyStrip.hasSelection())
-        keyStrip.copySelectedKeySignatures();
-    else if (chordStrip.hasSelection())
-        chordStrip.copySelectedChords();
+    if (strips.hasSelection())
+        strips.copySelection();
     else
         copySelectedNotes();
 }
 
 void PianoRollComponent::cutSelection()
 {
-    if (tempoStrip.hasSelection())
-        tempoStrip.cutSelectedTempoPoints();
-    else if (timeSigStrip.hasSelection())
-        timeSigStrip.cutSelectedTimeSignatures();
-    else if (keyStrip.hasSelection())
-        keyStrip.cutSelectedKeySignatures();
-    else if (chordStrip.hasSelection())
-        chordStrip.cutSelectedChords();
+    if (strips.hasSelection())
+        strips.cutSelection();
     else
         cutSelectedNotes();
 }
 
 void PianoRollComponent::paste(int atTick)
 {
-    if (clipboard.hasTempoPoints())
+    if (strips.canPaste())
     {
         clearNoteSelection();
-        clearTimeSignatureSelection();
-        clearKeySignatureSelection();
-        clearChordSelection();
-        tempoStrip.pasteTempoPoints(atTick);
-        repaint();
-    }
-    else if (clipboard.hasTimeSignatures())
-    {
-        clearNoteSelection();
-        tempoStrip.clearTempoSelection();
-        clearKeySignatureSelection();
-        clearChordSelection();
-        timeSigStrip.pasteTimeSignatures(atTick);
-        repaint();
-    }
-    else if (clipboard.hasKeySignatures())
-    {
-        clearNoteSelection();
-        tempoStrip.clearTempoSelection();
-        clearTimeSignatureSelection();
-        clearChordSelection();
-        keyStrip.pasteKeySignatures(atTick);
-        repaint();
-    }
-    else if (clipboard.hasChords())
-    {
-        clearNoteSelection();
-        tempoStrip.clearTempoSelection();
-        clearTimeSignatureSelection();
-        clearKeySignatureSelection();
-        chordStrip.pasteChords(atTick);
+        strips.paste(atTick);
         repaint();
     }
     else
@@ -805,7 +653,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
     using namespace calliope::theme;
     g.fillAll(surface::surface);
     // At fractional display scales the strips only partly cover their edge pixels, so draw nothing beneath them.
-    g.reduceClipRegion(getLocalBounds().withTop(loopStrip.getY() + gridTopOffset));
+    g.reduceClipRegion(getLocalBounds().withTop(strips.getY() + gridTopOffset));
     drawGrid(g);
     drawLoopRegion(g);
     drawNotes(g);
@@ -853,10 +701,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
     {
         if (hit.isValid())
         {
-            clearTempoSelection();
-            clearTimeSignatureSelection();
-            clearKeySignatureSelection();
-            clearChordSelection();
+            strips.clearSelection();
             auto selection = NoteMenuSelection::afterRightClick(selectedNotes, hit);
             if (selection != selectedNotes)
             {
@@ -875,10 +720,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
         return;
     }
 
-    clearTempoSelection();
-    clearTimeSignatureSelection();
-    clearKeySignatureSelection();
-    clearChordSelection();
+    strips.clearSelection();
 
     if (editMode == EditMode::Edit)
     {
@@ -1421,34 +1263,13 @@ void PianoRollComponent::updateStripPositions()
         viewY = viewPosition.y;
     }
 
-    loopStrip.setBounds(0, viewY, getWidth(), LoopStrip::height);
-    loopStrip.setViewLeftX(viewX);
-    ruler.setBounds(0, viewY + LoopStrip::height, getWidth(), RulerStrip::height);
-    ruler.setViewLeftX(viewX);
-    tempoStrip.setBounds(0, viewY + LoopStrip::height + RulerStrip::height, getWidth(), TempoTrackStrip::height);
-    tempoStrip.setViewLeftX(viewX);
-    timeSigStrip.setBounds(0, viewY + LoopStrip::height + RulerStrip::height + TempoTrackStrip::height, getWidth(),
-                           TimeSignatureStrip::height);
-    timeSigStrip.setViewLeftX(viewX);
-    keyStrip.setBounds(
-        0, viewY + LoopStrip::height + RulerStrip::height + TempoTrackStrip::height + TimeSignatureStrip::height,
-        getWidth(), KeySignatureStrip::height);
-    keyStrip.setViewLeftX(viewX);
-    chordStrip.setBounds(0,
-                         viewY + LoopStrip::height + RulerStrip::height + TempoTrackStrip::height +
-                             TimeSignatureStrip::height + KeySignatureStrip::height,
-                         getWidth(), ChordStrip::height);
-    chordStrip.setViewLeftX(viewX);
+    strips.setBounds(0, viewY, getWidth(), TimelineStripStack::height);
+    strips.setViewLeftX(viewX);
 }
 
 void PianoRollComponent::repaintStrips()
 {
-    loopStrip.repaint();
-    ruler.repaint();
-    tempoStrip.repaint();
-    timeSigStrip.repaint();
-    keyStrip.repaint();
-    chordStrip.repaint();
+    strips.repaint();
 }
 
 void PianoRollComponent::drawKeyboard(juce::Graphics& g)
@@ -2017,26 +1838,6 @@ void PianoRollComponent::clearNoteSelection()
     selectedNote = {};
     if (onNoteSelectionChanged)
         onNoteSelectionChanged(selectedNotes);
-}
-
-void PianoRollComponent::clearTempoSelection()
-{
-    tempoStrip.clearTempoSelection();
-}
-
-void PianoRollComponent::clearTimeSignatureSelection()
-{
-    timeSigStrip.clearTimeSignatureSelection();
-}
-
-void PianoRollComponent::clearKeySignatureSelection()
-{
-    keyStrip.clearKeySignatureSelection();
-}
-
-void PianoRollComponent::clearChordSelection()
-{
-    chordStrip.clearChordSelection();
 }
 
 void PianoRollComponent::drawRubberBand(juce::Graphics& g)

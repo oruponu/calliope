@@ -175,6 +175,7 @@ target_sources(Calliope PRIVATE
     src/ui/pianoroll/strips/TimeSignatureEditor.cpp
     src/ui/pianoroll/strips/TimeSignatureStrip.cpp
     src/ui/pianoroll/strips/TimelineStrip.cpp
+    src/ui/pianoroll/strips/TimelineStripStack.cpp
     src/ui/plugin/PluginCatalogController.cpp
     src/ui/plugin/PluginEditorController.cpp
     src/ui/plugin/TrackOutputController.cpp
