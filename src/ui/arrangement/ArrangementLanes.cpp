@@ -1,7 +1,10 @@
 #include "ui/arrangement/ArrangementLanes.h"
+#include "engine/playback/PlaybackSnapshot.h"
 #include "model/grid/TimelineGrid.h"
+#include "ui/arrangement/LaneOverview.h"
 #include "ui/pianoroll/GridLineColours.h"
 #include "ui/theme/Theme.h"
+#include "ui/theme/TrackColours.h"
 #include "ui/tracklist/TrackRowMetrics.h"
 #include <algorithm>
 
@@ -70,6 +73,7 @@ void ArrangementLanes::paint(juce::Graphics& g)
     const auto clip = g.getClipBounds();
     drawRows(g, clip);
     drawGridLines(g, clip);
+    drawNotes(g, clip);
     drawLoopRegion(g, clip);
     drawPlayhead(g, clip);
 }
@@ -162,6 +166,46 @@ void ArrangementLanes::drawGridLines(juce::Graphics& g, juce::Rectangle<int> cli
             continue;
         g.setColour(gridLineColour(line.kind));
         g.drawVerticalLine(x, static_cast<float>(clip.getY()), static_cast<float>(clip.getBottom()));
+    }
+}
+
+void ArrangementLanes::drawNotes(juce::Graphics& g, juce::Rectangle<int> clip)
+{
+    constexpr float rowHeight = static_cast<float>(TrackRowMetrics::trackRowHeight);
+    constexpr float padding = 6.0f;
+    const int firstRow = std::max(0, clip.getY() / TrackRowMetrics::trackRowHeight);
+    const int lastRow = std::min(sequence->getNumTracks() - 1, clip.getBottom() / TrackRowMetrics::trackRowHeight);
+
+    for (int i = firstRow; i <= lastRow; ++i)
+    {
+        const auto& notes = sequence->getTrack(i).getNotes();
+        const auto range = pitchRange(notes);
+        const auto span = noteSpan(notes);
+        if (!range || !span)
+            continue;
+
+        const float rowTop = static_cast<float>(i) * rowHeight;
+        const float audibleFactor = isTrackAudible(*sequence, i) ? 1.0f : 0.35f;
+        const auto colour = TrackColours::getColour(i);
+        const float thickness = laneNoteThickness(*range, rowHeight, padding);
+
+        const float spanX = static_cast<float>(laneX(span->startTick));
+        const float spanRight = static_cast<float>(laneX(span->endTick));
+        g.setColour(colour.withMultipliedAlpha(0.18f * audibleFactor));
+        g.fillRoundedRectangle(spanX, rowTop + padding, std::max(1.0f, spanRight - spanX), rowHeight - padding * 2.0f,
+                               3.0f);
+
+        g.setColour(colour.withMultipliedAlpha(0.9f * audibleFactor));
+        for (const auto& note : notes)
+        {
+            const int x1 = laneX(note.startTick);
+            const int x2 = laneX(note.endTick());
+            if (x2 < clip.getX() || x1 > clip.getRight())
+                continue;
+            const float centreY = rowTop + laneNoteCentreY(note.noteNumber, *range, rowHeight, padding);
+            g.fillRect(static_cast<float>(x1), centreY - thickness / 2.0f, static_cast<float>(std::max(1, x2 - x1)),
+                       thickness);
+        }
     }
 }
 

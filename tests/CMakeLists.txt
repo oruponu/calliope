@@ -37,6 +37,7 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/plugin/PluginSyncPlan.cpp
     ${PROJECT_SOURCE_DIR}/src/session/EditableNotes.cpp
     ${PROJECT_SOURCE_DIR}/src/session/LayeredNoteEdits.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/arrangement/LaneOverview.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/eventlist/EditableRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/eventlist/EventListItems.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/eventlist/EventListPosition.cpp
@@ -162,6 +163,7 @@ target_sources(CalliopeTests PRIVATE
     plugin/RetiredStateStoreTests.cpp
     session/EditableNotesTests.cpp
     session/LayeredNoteEditsTests.cpp
+    ui/arrangement/LaneOverviewTests.cpp
     ui/eventlist/EditableRowsTests.cpp
     ui/eventlist/EventListItemsTests.cpp
     ui/eventlist/EventListPositionTests.cpp
