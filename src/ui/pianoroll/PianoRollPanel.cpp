@@ -325,6 +325,11 @@ std::vector<std::pair<NoteRef, MidiNote>> PianoRollPanel::selectedEditableNotes(
     return pianoRoll.selectedEditableNotes();
 }
 
+std::vector<std::pair<NoteRef, MidiNote>> PianoRollPanel::editableNotesOnTracksOfSelection() const
+{
+    return pianoRoll.editableNotesOnTracksOfSelection();
+}
+
 void PianoRollPanel::applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName)
 {
     pianoRoll.applyNoteEdits(edits, transactionName);

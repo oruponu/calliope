@@ -45,6 +45,7 @@ public:
     void nudgeSelectedNotesPitch(int semitones);
     void moveSelectionToAdjacentNote(int direction);
     std::vector<std::pair<NoteRef, MidiNote>> selectedEditableNotes() const;
+    std::vector<std::pair<NoteRef, MidiNote>> editableNotesOnTracksOfSelection() const;
     void applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName);
     void quantizeSelectedNotes();
     void deselectNotes();

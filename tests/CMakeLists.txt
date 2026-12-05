@@ -68,6 +68,7 @@ target_sources(CalliopeTests PRIVATE
     edit/event/NoteClampShiftTests.cpp
     edit/event/NoteEndResizeTests.cpp
     edit/event/NoteFieldEditTests.cpp
+    edit/event/NoteLegatoTests.cpp
     edit/event/NoteLengthEditTests.cpp
     edit/event/NoteQuantizeTests.cpp
     edit/event/NoteShiftTests.cpp
