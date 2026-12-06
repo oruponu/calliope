@@ -1,7 +1,6 @@
 #include "io/project/ProjectXml.h"
 #include "model/MidiSequence.h"
 #include "support/MetaEventStringMaker.h"
-#include "support/MidiEventTestHelpers.h"
 #include "support/SysExEventStringMaker.h"
 #include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
@@ -259,18 +258,6 @@ TEST_CASE("values the model does not accept are rejected", "[io][projectxml]")
                                                                       {R"(velocity="100")", R"(velocity="128")"}}));
     CAPTURE(to);
     CHECK_FALSE(readText(replaced(validProject, from, to)));
-}
-
-TEST_CASE("steps saved before ramps are read as points", "[io][projectxml]")
-{
-    const auto loaded = readText(replaced(
-        validProject, R"(<Event type="controlChange" tick="0" data1="7" data2="100"/>)",
-        R"(<Event type="controlChange" tick="0" data1="7" data2="100"/><Event type="controlChange" tick="960" data1="7" data2="50"/>)"));
-
-    REQUIRE(loaded);
-    CHECK(eventsOf(loaded->tracks[0]) == std::vector<MidiEvent>{{MidiEvent::Type::ControlChange, 0, 7, 100, true},
-                                                                {MidiEvent::Type::ControlChange, 960, 7, 100, true},
-                                                                {MidiEvent::Type::ControlChange, 960, 7, 50, true}});
 }
 
 TEST_CASE("a ramp attribute is read", "[io][projectxml]")

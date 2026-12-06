@@ -5,7 +5,6 @@
 #include "model/SequenceContentsRules.h"
 #include "model/clip/ClipContent.h"
 #include "model/clip/MidiClip.h"
-#include "model/controller/ControllerPointConversion.h"
 #include "model/notation/SysExHex.h"
 #include <cstdint>
 #include <set>
@@ -144,8 +143,6 @@ MidiClip readClip(const juce::XmlElement& element, XmlFieldReader& fields)
                                       fields.integer(*event, names::tickAttr), fields.integer(*event, names::data1Attr),
                                       fields.integer(*event, names::data2Attr),
                                       event->hasAttribute(names::rampAttr) && fields.flag(*event, names::rampAttr)});
-    // Files saved before ramps hold steps; converted files come back unchanged.
-    content.events = convertStepsToPoints(content.events);
     return MidiClip{start, length, contentOffset, std::move(content)};
 }
 
