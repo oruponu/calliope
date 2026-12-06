@@ -1653,26 +1653,6 @@ NoteRef PianoRollComponent::hitTestNote(int x, int y) const
             return sequenceHit;
     }
 
-    for (int trackIdx : selectedTrackIndices)
-    {
-        if (trackIdx == activeTrackIndex)
-            continue;
-        if (trackIdx < 0 || trackIdx >= sequence->getNumTracks())
-            continue;
-
-        const auto& track = sequence->getTrack(trackIdx);
-        for (int i = 0; i < track.getNumNotes(); ++i)
-        {
-            const auto& note = track.getNote(i);
-            int nx = tickToX(note.startTick);
-            int ny = noteToY(note.noteNumber);
-            int nw = noteWidth(note.duration);
-
-            if (x >= nx && x <= nx + nw && y >= ny && y < ny + noteHeight)
-                return {trackIdx, i};
-        }
-    }
-
     return {};
 }
 
