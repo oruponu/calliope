@@ -403,12 +403,14 @@ bool MainComponent::perform(const InvocationInfo& info)
     case AppCommands::undo:
         document.getHistory().undo();
         arrangementPanel.getTrackList().refresh();
-        pianoRollPanel.deselectNotes();
+        pianoRollPanel.clearSelections();
+        arrangementPanel.clearStripSelection();
         return true;
     case AppCommands::redo:
         document.getHistory().redo();
         arrangementPanel.getTrackList().refresh();
-        pianoRollPanel.deselectNotes();
+        pianoRollPanel.clearSelections();
+        arrangementPanel.clearStripSelection();
         return true;
     case AppCommands::cut:
         if (focusedPanel == FocusPanel::Arrangement)

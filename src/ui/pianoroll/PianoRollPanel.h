@@ -52,7 +52,6 @@ public:
     std::vector<std::pair<NoteRef, MidiNote>> editableNotesOnTracksOfSelection() const;
     void applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName);
     void quantizeSelectedNotes();
-    void deselectNotes();
     void clearSelections(); // Clears every selection in the piano roll and the controller lane, not just the notes.
     void scrollViewUp();
     void scrollViewDown();

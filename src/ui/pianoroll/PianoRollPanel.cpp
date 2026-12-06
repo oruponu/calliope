@@ -358,11 +358,6 @@ void PianoRollPanel::quantizeSelectedNotes()
     pianoRoll.quantizeSelectedNotes();
 }
 
-void PianoRollPanel::deselectNotes()
-{
-    pianoRoll.setSelectedNotes({});
-}
-
 void PianoRollPanel::clearSelections()
 {
     pianoRoll.clearSelection();
