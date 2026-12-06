@@ -25,7 +25,7 @@ public:
     ~EventListComponent() override;
 
     void setSequence(MidiSequence* seq);
-    void setSelectedTracks(const std::set<int>& selected);
+    void setActiveTrack(int index);
     void refresh();
     void setPlayheadTick(double tick);
     void setSelectedNotes(const std::set<NoteRef>& selected);
@@ -106,7 +106,7 @@ private:
     UndoHistory& undoHistory;
     MidiSequence* sequence = nullptr;
     const RecordingLayer* recordingLayer = nullptr;
-    std::set<int> selectedTracks;
+    int activeTrack = 0;
     std::vector<EventListItem> items;
     NoteDragPreview dragPreview;
 

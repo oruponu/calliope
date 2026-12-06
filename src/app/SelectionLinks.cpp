@@ -29,7 +29,7 @@ SelectionLinks::SelectionLinks(PianoRollPanel& pianoRollPanelRef, EventListCompo
     {
         pianoRollPanel.getPianoRoll().setSelectedTracks(activeIdx, selected);
         pianoRollPanel.getControllerLane().setSelectedTracks(activeIdx, selected);
-        eventList.setSelectedTracks(selected);
+        eventList.setActiveTrack(activeIdx);
         arrangementPanel.setSelectedTracks(activeIdx, selected);
         trackSelectionChanged();
     };
@@ -57,11 +57,8 @@ SelectionLinks::SelectionLinks(PianoRollPanel& pianoRollPanelRef, EventListCompo
         updatingFromEventList = false;
         pianoRollPanel.getControllerLane().repaint();
     };
-    eventList.onControllerSelectionFromList = [this](int trackIndex, const ControllerKind& kind, const auto& events)
+    eventList.onControllerSelectionFromList = [this](int, const ControllerKind& kind, const auto& events)
     {
-        // Switching the active track from a click in the list would surprise; other tracks' rows stay in the list.
-        if (trackIndex != pianoRollPanel.getPianoRoll().getActiveTrackIndex())
-            return;
         updatingFromEventList = true;
         pianoRollPanel.getControllerLane().showAndSelectPoints(kind, events);
         updatingFromEventList = false;

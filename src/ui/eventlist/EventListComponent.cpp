@@ -146,9 +146,9 @@ void EventListComponent::setSequence(MidiSequence* seq)
     rebuildList();
 }
 
-void EventListComponent::setSelectedTracks(const std::set<int>& selected)
+void EventListComponent::setActiveTrack(int index)
 {
-    selectedTracks = selected;
+    activeTrack = index;
     // The piano roll drops its note selection on a track change, so keeping it here would disagree.
     clearSelection();
     rebuildList();
@@ -789,7 +789,7 @@ void EventListComponent::rebuildList()
         for (int row = range.getStart(); row < range.getEnd(); ++row)
             selectedRows.push_back(row);
 
-    auto rebuilt = sequence != nullptr ? EventListItems::build(*sequence, selectedTracks, recordingLayer, dragPreview)
+    auto rebuilt = sequence != nullptr ? EventListItems::build(*sequence, {activeTrack}, recordingLayer, dragPreview)
                                        : std::vector<EventListItem>{};
     // The edited event stays on the editor's row until the edit ends, so the wheel stays over the editor.
     if (applyingEdit)

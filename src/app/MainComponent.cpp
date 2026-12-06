@@ -73,7 +73,7 @@ MainComponent::MainComponent()
     };
 
     eventList.setSequence(&document.getSequence());
-    eventList.setSelectedTracks({0});
+    eventList.setActiveTrack(0);
     addAndMakeVisible(eventList);
 
     menuBar.setModel(&mainMenuModel);
@@ -636,7 +636,7 @@ void MainComponent::onSequenceLoaded()
     arrangementPanel.scrollToStart();
 
     eventList.setSequence(&document.getSequence());
-    eventList.setSelectedTracks(allTracks);
+    eventList.setActiveTrack(0);
     eventList.setPlayheadTick(0);
 
     pianoRollPanel.scrollToMiddleC();
