@@ -1,4 +1,5 @@
 #include "io/project/ProjectXml.h"
+#include "model/MidiSequence.h"
 #include "support/MetaEventStringMaker.h"
 #include "support/MidiEventTestHelpers.h"
 #include "support/SysExEventStringMaker.h"
@@ -8,6 +9,7 @@
 #include <juce_core/juce_core.h>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using TrackContentTest::eventsOf;
@@ -22,10 +24,14 @@ const std::string validProject =
     R"(<Tracks>)"
     R"(<Track id="1" name="A" channel="1" muted="0" solo="0" output="plugin">)"
     R"(<Plugin><PLUGIN name="Synth"/><State>AAEC</State></Plugin>)"
+    R"(<Clip start="0" length="1920" contentOffset="0">)"
     R"(<Notes><Note tick="0" duration="480" key="60" velocity="100"/></Notes>)"
     R"(<Events><Event type="controlChange" tick="0" data1="7" data2="100"/></Events>)"
+    R"(</Clip>)"
     R"(</Track>)"
-    R"(<Track id="2" name="B" channel="2" muted="1" solo="1" output="plugin" routeTarget="1"><Notes/><Events/></Track>)"
+    R"(<Track id="2" name="B" channel="2" muted="1" solo="1" output="plugin" routeTarget="1">)"
+    R"(<Clip start="0" length="1920" contentOffset="0"><Notes/><Events/></Clip>)"
+    R"(</Track>)"
     R"(</Tracks>)"
     R"(</CalliopeProject>)";
 
@@ -81,9 +87,9 @@ TEST_CASE("a track without SysExEvents has no sysex", "[io][projectxml][sysex]")
 
 TEST_CASE("sysex in a project is read", "[io][projectxml][sysex]")
 {
-    const auto loaded = readText(replaced(
-        validProject, "</Events>",
-        R"(</Events><SysExEvents><SysEx tick="0" data="41 10 42"/><SysEx tick="0" data="7F"/></SysExEvents>)"));
+    const auto loaded = readText(
+        replaced(validProject, "</Clip>",
+                 R"(</Clip><SysExEvents><SysEx tick="0" data="41 10 42"/><SysEx tick="0" data="7F"/></SysExEvents>)"));
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 2);
@@ -98,7 +104,7 @@ TEST_CASE("malformed sysex is rejected", "[io][projectxml][sysex]")
                  R"(<SysEx tick="-1" data="41"/>)", R"(<SysEx data="41"/>)", R"(<SysEx tick="0"/>)",
                  R"(<SysEx tick="480" data="41"/><SysEx tick="0" data="42"/>)");
     CAPTURE(sysEx);
-    CHECK_FALSE(readText(replaced(validProject, "</Events>", "</Events><SysExEvents>" + sysEx + "</SysExEvents>")));
+    CHECK_FALSE(readText(replaced(validProject, "</Clip>", "</Clip><SysExEvents>" + sysEx + "</SysExEvents>")));
 }
 
 TEST_CASE("a project without MetaEvents has no meta events", "[io][projectxml][meta]")
@@ -115,8 +121,8 @@ TEST_CASE("a project without MetaEvents has no meta events", "[io][projectxml][m
 TEST_CASE("meta events in a project are read", "[io][projectxml][meta]")
 {
     auto project = replaced(
-        validProject, "</Events>",
-        R"(</Events><MetaEvents><Meta tick="0" type="5" data="82 A0"/><Meta tick="0" type="0" data=""/></MetaEvents>)");
+        validProject, "</Clip>",
+        R"(</Clip><MetaEvents><Meta tick="0" type="5" data="82 A0"/><Meta tick="0" type="0" data=""/></MetaEvents>)");
     project =
         replaced(project, "</Chords>", R"(</Chords><MetaEvents><Meta tick="0" type="3" data="53"/></MetaEvents>)");
 
@@ -138,7 +144,7 @@ TEST_CASE("malformed meta events are rejected", "[io][projectxml][meta]")
                                R"(<Meta tick="0" data=""/>)", R"(<Meta tick="0" type="5"/>)",
                                R"(<Meta tick="480" type="5" data=""/><Meta tick="0" type="5" data=""/>)");
     CAPTURE(meta);
-    CHECK_FALSE(readText(replaced(validProject, "</Events>", "</Events><MetaEvents>" + meta + "</MetaEvents>")));
+    CHECK_FALSE(readText(replaced(validProject, "</Clip>", "</Clip><MetaEvents>" + meta + "</MetaEvents>")));
 }
 
 TEST_CASE("a song track name is accepted but a song end of track is not", "[io][projectxml][meta]")
@@ -168,6 +174,7 @@ TEST_CASE("a missing section is rejected", "[io][projectxml]")
                                                                       {"KeySignatures", "KeyMarks"},
                                                                       {"Chords", "Harmony"},
                                                                       {"Tracks", "Lanes"},
+                                                                      {"Clip", "Region"},
                                                                       {"Notes", "Nodes"},
                                                                       {"Events", "Happenings"}}));
     CAPTURE(from);
@@ -176,10 +183,11 @@ TEST_CASE("a missing section is rejected", "[io][projectxml]")
 
 TEST_CASE("a missing required attribute is rejected", "[io][projectxml]")
 {
-    const auto attribute = GENERATE(
-        as<std::string>{}, R"( ppq="480")", R"( bpm="120")", R"( numerator="4")", R"( sharpsOrFlats="0")",
-        R"( minor="0")", R"( bassType="127")", R"( id="1")", R"( name="A")", R"( channel="1")", R"( muted="0")",
-        R"( solo="0")", R"( output="plugin")", R"( duration="480")", R"( velocity="100")", R"( data2="100")");
+    const auto attribute =
+        GENERATE(as<std::string>{}, R"( ppq="480")", R"( bpm="120")", R"( numerator="4")", R"( sharpsOrFlats="0")",
+                 R"( minor="0")", R"( bassType="127")", R"( id="1")", R"( name="A")", R"( channel="1")",
+                 R"( muted="0")", R"( solo="0")", R"( output="plugin")", R"( start="0")", R"( length="1920")",
+                 R"( contentOffset="0")", R"( duration="480")", R"( velocity="100")", R"( data2="100")");
     CAPTURE(attribute);
     CHECK_FALSE(readText(replaced(validProject, attribute, "")));
 }
@@ -282,4 +290,33 @@ TEST_CASE("a ramp on a program change is rejected", "[io][projectxml]")
 {
     CHECK_FALSE(readText(replaced(validProject, R"(type="controlChange" tick="0" data1="7" data2="100")",
                                   R"(type="programChange" tick="0" data1="7" data2="0" ramp="1")")));
+}
+
+TEST_CASE("a track without exactly one clip is rejected", "[io][projectxml][clip]")
+{
+    const auto clip = std::string(R"(<Clip start="0" length="1920" contentOffset="0"><Notes/><Events/></Clip>)");
+    const auto replacement = GENERATE_COPY(as<std::string>{}, "", clip + clip);
+    CAPTURE(replacement);
+    CHECK_FALSE(readText(replaced(validProject, clip, replacement)));
+}
+
+TEST_CASE("a clip that does not start at 0 or has a content offset is rejected", "[io][projectxml][clip]")
+{
+    const auto [from, to] =
+        GENERATE(table<std::string, std::string>({{R"(start="0")", R"(start="1920")"},
+                                                  {R"(contentOffset="0")", R"(contentOffset="480")"},
+                                                  {R"(length="1920")", R"(length="-1")"}}));
+    CAPTURE(to);
+    CHECK_FALSE(readText(replaced(validProject, from, to)));
+}
+
+TEST_CASE("a clip saved shorter than its content loads grown to cover it", "[io][projectxml][clip]")
+{
+    auto loaded = readText(replaced(validProject, R"(length="1920")", R"(length="1")"));
+    REQUIRE(loaded);
+
+    MidiSequence sequence;
+    sequence.replaceContents(std::move(*loaded));
+
+    CHECK(sequence.getTrack(0).getClips().front().getLength() == 1920);
 }

@@ -46,6 +46,11 @@ inline constexpr const char* routeTargetAttr = "routeTarget";
 inline constexpr const char* pluginTag = "Plugin";
 inline constexpr const char* stateTag = "State";
 
+inline constexpr const char* clipTag = "Clip";
+inline constexpr const char* startAttr = "start";
+inline constexpr const char* lengthAttr = "length";
+inline constexpr const char* contentOffsetAttr = "contentOffset";
+
 inline constexpr const char* notesTag = "Notes";
 inline constexpr const char* noteTag = "Note";
 inline constexpr const char* tickAttr = "tick";

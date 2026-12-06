@@ -1,8 +1,8 @@
 #include "io/project/ProjectXml.h"
 #include "io/project/ProjectXmlNames.h"
 #include "io/project/XmlNumberText.h"
+#include "model/clip/MidiClip.h"
 #include "model/notation/SysExHex.h"
-#include "model/track/OnlyClip.h"
 #include <array>
 #include <cstddef>
 #include <iterator>
@@ -126,20 +126,13 @@ void writePlugin(juce::XmlElement& trackElement, const PluginAssignment& assignm
             ->addTextElement(juce::Base64::toBase64(state.data(), state.size()));
 }
 
-void writeTrack(juce::XmlElement& element, const MidiTrack& track, const ProjectXml::PluginStateSource& stateSource)
+void writeClip(juce::XmlElement& element, const MidiClip& clip)
 {
-    element.setAttribute(names::idAttr, fileId(track.getId()));
-    element.setAttribute(names::nameAttr, utf8(track.getName()));
-    element.setAttribute(names::channelAttr, track.getChannel());
-    element.setAttribute(names::mutedAttr, track.isMuted() ? 1 : 0);
-    element.setAttribute(names::soloAttr, track.isSolo() ? 1 : 0);
-    element.setAttribute(names::outputAttr, labelOf(track.getOutputDestination(), names::outputs));
-    if (const auto& target = track.getRouteTarget())
-        element.setAttribute(names::routeTargetAttr, fileId(*target));
-    if (const auto& assignment = track.getPluginAssignment())
-        writePlugin(element, *assignment, stateSource ? stateSource(track.getId()) : std::nullopt);
+    element.setAttribute(names::startAttr, clip.getStart());
+    element.setAttribute(names::lengthAttr, clip.getLength());
+    element.setAttribute(names::contentOffsetAttr, clip.getContentOffset());
 
-    const auto& content = onlyClip(track).getContent();
+    const auto& content = clip.getContent();
     auto* notes = element.createNewChildElement(names::notesTag);
     prependChildren(*notes, content.notes, names::noteTag,
                     [](juce::XmlElement& noteElement, const MidiNote& note)
@@ -161,6 +154,23 @@ void writeTrack(juce::XmlElement& element, const MidiTrack& track, const Project
                         if (event.ramp)
                             eventElement.setAttribute(names::rampAttr, 1);
                     });
+}
+
+void writeTrack(juce::XmlElement& element, const MidiTrack& track, const ProjectXml::PluginStateSource& stateSource)
+{
+    element.setAttribute(names::idAttr, fileId(track.getId()));
+    element.setAttribute(names::nameAttr, utf8(track.getName()));
+    element.setAttribute(names::channelAttr, track.getChannel());
+    element.setAttribute(names::mutedAttr, track.isMuted() ? 1 : 0);
+    element.setAttribute(names::soloAttr, track.isSolo() ? 1 : 0);
+    element.setAttribute(names::outputAttr, labelOf(track.getOutputDestination(), names::outputs));
+    if (const auto& target = track.getRouteTarget())
+        element.setAttribute(names::routeTargetAttr, fileId(*target));
+    if (const auto& assignment = track.getPluginAssignment())
+        writePlugin(element, *assignment, stateSource ? stateSource(track.getId()) : std::nullopt);
+
+    for (const auto& clip : track.getClips())
+        writeClip(*element.createNewChildElement(names::clipTag), clip);
 
     if (!track.getSysExEvents().empty())
     {

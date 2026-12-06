@@ -338,3 +338,26 @@ TEST_CASE("meta events may share a tick but not go back in time", "[model][conte
     songBackwards.metaEvents.push_back({0, 0x06, {}});
     CHECK_FALSE(SequenceContentsRules::accepts(songBackwards));
 }
+
+TEST_CASE("a track holds exactly one clip", "[model][contentsrules][clip]")
+{
+    auto twoClips = validContents();
+    twoClips.tracks[0].addClip(MidiClip{0, 0, 0, {}});
+    CHECK_FALSE(SequenceContentsRules::accepts(twoClips));
+
+    auto noClip = validContents();
+    noClip.tracks[0] = MidiTrack{};
+    CHECK_FALSE(SequenceContentsRules::accepts(noClip));
+}
+
+TEST_CASE("a clip starts at the song's start, from its content's start, with no negative length",
+          "[model][contentsrules][clip]")
+{
+    const auto [start, length, contentOffset] =
+        GENERATE(table<int, int, int>({{1920, 1920, 0}, {0, 1920, 480}, {0, -1, 0}}));
+    CAPTURE(start, length, contentOffset);
+    auto contents = validContents();
+    contents.tracks[0] = MidiTrack{};
+    contents.tracks[0].addClip(MidiClip{start, length, contentOffset, {{validNote}, {validEvent}}});
+    CHECK_FALSE(SequenceContentsRules::accepts(contents));
+}

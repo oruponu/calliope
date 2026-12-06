@@ -155,6 +155,23 @@ TEST_CASE("notes and events come back in their stored order", "[io][projectxml]"
     CHECK(eventsOf(loaded->tracks[0]) == eventsOf(track));
 }
 
+TEST_CASE("a project keeps each track's clip range through a save and load", "[io][projectxml][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack(TrackContentTest::trackWith({{60, 100, 3000, 480}}));
+
+    const auto loaded = roundTrip(seq);
+
+    REQUIRE(loaded);
+    REQUIRE(loaded->tracks.size() == 1);
+    REQUIRE(loaded->tracks[0].getClips().size() == 1);
+    const auto& clip = loaded->tracks[0].getClips().front();
+    CHECK(clip.getStart() == 0);
+    CHECK(clip.getLength() == 3840);
+    CHECK(clip.getContentOffset() == 0);
+    CHECK(clip.getContent().notes == notesOf(seq.getTrack(0)));
+}
+
 TEST_CASE("sysex keeps its bytes, position and order", "[io][projectxml][sysex]")
 {
     std::vector<std::uint8_t> longData;
@@ -185,7 +202,7 @@ TEST_CASE("sysex is written as spaced uppercase hex after the events", "[io][pro
 
     const auto xml = singleLineXml(*ProjectXml::write(seq, {}));
 
-    CHECK(xml.find(R"(</Events><SysExEvents><SysEx tick="0" data="41 10 42 12 40 00 7F 00 41"/></SysExEvents>)") !=
+    CHECK(xml.find(R"(</Clip><SysExEvents><SysEx tick="0" data="41 10 42 12 40 00 7F 00 41"/></SysExEvents>)") !=
           std::string::npos);
 }
 

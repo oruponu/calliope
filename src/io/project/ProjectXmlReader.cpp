@@ -125,18 +125,11 @@ TrackId readTrackId(const juce::XmlElement& element, const char* name, XmlFieldR
     return TrackId{static_cast<std::uint32_t>(value > 0 ? value : 0)};
 }
 
-MidiTrack readTrack(const juce::XmlElement& element, XmlFieldReader& fields)
+MidiClip readClip(const juce::XmlElement& element, XmlFieldReader& fields)
 {
-    MidiTrack track(readTrackId(element, names::idAttr, fields));
-    track.setName(fields.text(element, names::nameAttr));
-    track.setChannel(fields.integer(element, names::channelAttr));
-    track.setMuted(fields.flag(element, names::mutedAttr));
-    track.setSolo(fields.flag(element, names::soloAttr));
-    track.setOutputDestination(fields.choice(element, names::outputAttr, names::outputs));
-    if (element.hasAttribute(names::routeTargetAttr))
-        track.setRouteTarget(readTrackId(element, names::routeTargetAttr, fields));
-    if (const auto* plugin = element.getChildByName(names::pluginTag))
-        track.setPluginAssignment(readPlugin(*plugin, fields));
+    const int start = fields.integer(element, names::startAttr);
+    const int length = fields.integer(element, names::lengthAttr);
+    const int contentOffset = fields.integer(element, names::contentOffsetAttr);
 
     ClipContent content;
     if (const auto* notes = requireChild(element, names::notesTag, fields))
@@ -153,7 +146,24 @@ MidiTrack readTrack(const juce::XmlElement& element, XmlFieldReader& fields)
                                       event->hasAttribute(names::rampAttr) && fields.flag(*event, names::rampAttr)});
     // Files saved before ramps hold steps; converted files come back unchanged.
     content.events = convertStepsToPoints(content.events);
-    track.addClip(MidiClip{0, 0, 0, std::move(content)});
+    return MidiClip{start, length, contentOffset, std::move(content)};
+}
+
+MidiTrack readTrack(const juce::XmlElement& element, XmlFieldReader& fields)
+{
+    MidiTrack track(readTrackId(element, names::idAttr, fields));
+    track.setName(fields.text(element, names::nameAttr));
+    track.setChannel(fields.integer(element, names::channelAttr));
+    track.setMuted(fields.flag(element, names::mutedAttr));
+    track.setSolo(fields.flag(element, names::soloAttr));
+    track.setOutputDestination(fields.choice(element, names::outputAttr, names::outputs));
+    if (element.hasAttribute(names::routeTargetAttr))
+        track.setRouteTarget(readTrackId(element, names::routeTargetAttr, fields));
+    if (const auto* plugin = element.getChildByName(names::pluginTag))
+        track.setPluginAssignment(readPlugin(*plugin, fields));
+
+    for (const auto* clip : element.getChildWithTagNameIterator(names::clipTag))
+        track.addClip(readClip(*clip, fields));
 
     if (const auto* sysExEvents = element.getChildByName(names::sysExEventsTag))
         for (const auto* sysEx : sysExEvents->getChildWithTagNameIterator(names::sysExTag))

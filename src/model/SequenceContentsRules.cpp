@@ -99,15 +99,21 @@ bool acceptsMetaEvents(const std::vector<MetaEvent>& events, MetaEventRetention:
            ticksNeverDecrease(events);
 }
 
-bool acceptsClip(const MidiClip& clip)
+// Every track holds exactly one clip at the song's start for now. A short length passes, even the 0 that MIDI import
+// leaves, since the sequence grows it to cover the content.
+bool acceptsClips(const std::vector<MidiClip>& clips)
 {
+    if (clips.size() != 1)
+        return false;
+    const auto& clip = clips.front();
     const auto& content = clip.getContent();
-    return std::ranges::all_of(content.notes, acceptsNote) && std::ranges::all_of(content.events, acceptsEvent);
+    return clip.getStart() == 0 && clip.getContentOffset() == 0 && clip.getLength() >= 0 &&
+           std::ranges::all_of(content.notes, acceptsNote) && std::ranges::all_of(content.events, acceptsEvent);
 }
 
 bool acceptsTrack(const MidiTrack& track)
 {
-    return inRange(track.getChannel(), 1, 16) && std::ranges::all_of(track.getClips(), acceptsClip) &&
+    return inRange(track.getChannel(), 1, 16) && acceptsClips(track.getClips()) &&
            std::ranges::all_of(track.getSysExEvents(), acceptsSysEx) && ticksNeverDecrease(track.getSysExEvents()) &&
            acceptsMetaEvents(track.getMetaEvents(), MetaEventRetention::Owner::Track);
 }
