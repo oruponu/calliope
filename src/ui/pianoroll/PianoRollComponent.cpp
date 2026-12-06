@@ -3,6 +3,7 @@
 #include "edit/event/NoteEdits.h"
 #include "edit/event/NoteQuantize.h"
 #include "model/notation/NoteName.h"
+#include "model/track/OnlyClip.h"
 #include "ui/pianoroll/ContentBeats.h"
 #include "ui/pianoroll/GridLineColours.h"
 #include "ui/pianoroll/NoteMenuSelection.h"
@@ -342,14 +343,7 @@ void PianoRollComponent::pasteNotes(int atTick)
         notesToAdd.push_back(n);
     }
 
-    selectedNotes.clear();
-
-    undoHistory.beginNewTransaction("Paste Notes");
-    auto* action = new MultiNoteAddAction(sequence, activeTrackIndex, notesToAdd);
-    undoHistory.perform(action);
-    int start = action->getAddedStartIndex();
-    for (int i = 0; i < action->getAddedCount(); ++i)
-        selectedNotes.insert({activeTrackIndex, start + i});
+    addNotesToActiveTrack(notesToAdd, "Paste Notes");
 
     repaint();
     if (onNoteSelectionChanged)
@@ -475,14 +469,7 @@ bool PianoRollComponent::duplicateSelectedNotesWithPitchOffset(int deltaNote)
     for (auto& note : notesToAdd)
         note.noteNumber += deltaNote;
 
-    selectedNotes.clear();
-
-    undoHistory.beginNewTransaction(notesToAdd.size() > 1 ? "Duplicate Notes" : "Duplicate Note");
-    auto* action = new MultiNoteAddAction(sequence, activeTrackIndex, notesToAdd);
-    undoHistory.perform(action);
-    int start = action->getAddedStartIndex();
-    for (int i = 0; i < action->getAddedCount(); ++i)
-        selectedNotes.insert({activeTrackIndex, start + i});
+    addNotesToActiveTrack(notesToAdd, notesToAdd.size() > 1 ? "Duplicate Notes" : "Duplicate Note");
 
     if (selectedNotes.empty())
         return false;
@@ -921,10 +908,11 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
         MidiNote newNote = creating->note;
         newNote.duration = creating->previewDuration;
 
+        const auto& clip = onlyClip(sequence->getTrack(creating->trackIndex));
         undoHistory.beginNewTransaction("Add Note");
-        auto* action = new NoteAddAction(sequence, creating->trackIndex, newNote);
+        auto* action = new NoteAddAction(sequence, clip.getId(), clip.toContentNote(newNote));
         undoHistory.perform(action);
-        selectedNote = {creating->trackIndex, action->getAddedIndex()};
+        selectedNote = {creating->trackIndex, clip.getId(), action->getAddedIndex()};
         selectedNotes.clear();
         selectedNotes.insert(selectedNote);
         repaint();
@@ -1357,11 +1345,13 @@ void PianoRollComponent::drawNotes(juce::Graphics& g)
             continue;
 
         const auto& track = sequence->getTrack(trackIdx);
+        const auto& trackClip = onlyClip(track);
         float alpha = 0.4f;
 
-        for (int i = 0; i < track.getNumNotes(); ++i)
+        for (int i = 0; i < static_cast<int>(trackClip.getContent().notes.size()); ++i)
         {
-            const auto note = displayedNote({trackIdx, i});
+            const NoteRef ref{trackIdx, trackClip.getId(), i};
+            const auto note = displayedNote(ref);
             auto baseColour = TrackColours::getColour(trackIdx).withAlpha(alpha);
             int x = tickToX(note.startTick);
             int y = noteToY(note.noteNumber);
@@ -1370,7 +1360,7 @@ void PianoRollComponent::drawNotes(juce::Graphics& g)
             if (y + noteHeight < clip.getY() || y > clip.getBottom())
                 continue;
 
-            bool isSelected = isNoteSelected({trackIdx, i});
+            bool isSelected = isNoteSelected(ref);
 
             if (track.getChannel() == 10)
             {
@@ -1411,9 +1401,12 @@ void PianoRollComponent::drawNotes(juce::Graphics& g)
         const auto baseColour = TrackColours::getColour(activeTrackIndex);
         const bool isDrum = track.getChannel() == 10;
 
-        for (int i = 0; i < track.getNumNotes(); ++i)
-            drawActiveTrackNote(g, clip, displayedNote({activeTrackIndex, i}), baseColour,
-                                isNoteSelected({activeTrackIndex, i}), isDrum);
+        const auto& trackClip = onlyClip(track);
+        for (int i = 0; i < static_cast<int>(trackClip.getContent().notes.size()); ++i)
+        {
+            const NoteRef ref{activeTrackIndex, trackClip.getId(), i};
+            drawActiveTrackNote(g, clip, displayedNote(ref), baseColour, isNoteSelected(ref), isDrum);
+        }
 
         if (const auto* creating = std::get_if<Creating>(&drag);
             creating != nullptr && creating->trackIndex == activeTrackIndex)
@@ -1479,6 +1472,23 @@ MidiNote PianoRollComponent::noteAt(const NoteRef& ref) const
 LayeredNoteEdits PianoRollComponent::noteEdits()
 {
     return {*sequence, undoHistory, recordingEditor};
+}
+
+void PianoRollComponent::addNotesToActiveTrack(const std::vector<MidiNote>& notes, const juce::String& transactionName)
+{
+    const auto& clip = onlyClip(sequence->getTrack(activeTrackIndex));
+    const auto clipId = clip.getId();
+    std::vector<MidiNote> contentNotes;
+    for (const auto& note : notes)
+        contentNotes.push_back(clip.toContentNote(note));
+
+    selectedNotes.clear();
+    undoHistory.beginNewTransaction(transactionName);
+    auto* action = new MultiNoteAddAction(sequence, clipId, contentNotes);
+    undoHistory.perform(action);
+    const int start = action->getAddedStartIndex();
+    for (int i = 0; i < action->getAddedCount(); ++i)
+        selectedNotes.insert({activeTrackIndex, clipId, start + i});
 }
 
 MidiNote PianoRollComponent::displayedNote(const NoteRef& ref) const

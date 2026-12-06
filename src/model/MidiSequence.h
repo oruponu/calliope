@@ -2,6 +2,8 @@
 
 #include "model/SequenceContents.h"
 #include "model/TimedContents.h"
+#include "model/clip/ClipId.h"
+#include "model/clip/MidiClip.h"
 #include "model/event/MetaEvent.h"
 #include "model/harmony/ChordChange.h"
 #include "model/harmony/KeySignatureChange.h"
@@ -73,13 +75,22 @@ public:
     void setTrackRouteTarget(int index, std::optional<TrackId> target);
     void setTrackPluginAssignment(int index, std::shared_ptr<const PluginAssignment> assignment);
 
-    void addNote(int trackIndex, const MidiNote& note);
-    void insertNote(int trackIndex, int noteIndex, const MidiNote& note);
-    void removeNote(int trackIndex, int noteIndex);
-    void setNote(int trackIndex, int noteIndex, const MidiNote& note);
-    void insertEvent(int trackIndex, int eventIndex, const MidiEvent& event);
-    void removeEvent(int trackIndex, int eventIndex);
-    void setEvents(int trackIndex, std::vector<MidiEvent> events);
+    struct ClipLocation
+    {
+        int trackIndex;
+        int clipIndex;
+    };
+    std::optional<ClipLocation> locate(ClipId id) const;
+    const MidiClip& getClip(ClipId id) const; // asserts it exists
+
+    // Content ticks. Each grows the clip to cover its content and notifies notesChanged for its track.
+    void addNote(ClipId clip, const MidiNote& note);
+    void insertNote(ClipId clip, int noteIndex, const MidiNote& note);
+    void removeNote(ClipId clip, int noteIndex);
+    void setNote(ClipId clip, int noteIndex, const MidiNote& note);
+    void insertEvent(ClipId clip, int eventIndex, const MidiEvent& event);
+    void removeEvent(ClipId clip, int eventIndex);
+    void setEvents(ClipId clip, std::vector<MidiEvent> events);
 
     const TimelineMap& getTimeline() const;
     void setTempoChanges(std::vector<TempoChange> changes);
@@ -106,6 +117,11 @@ private:
         bool reset = false;
     };
 
+    // Gives the track's clips fresh ids, an empty clip when it has none, and lengths that cover their content.
+    void adoptClips(MidiTrack& track);
+    void coverClips(MidiTrack& track);
+    template <typename Edit> void editClip(ClipId clip, Edit edit);
+
     void notifyNotesChanged(int trackIndex);
     void notifyTracksChanged();
     void notifyTempoChanged();
@@ -123,6 +139,7 @@ private:
     std::vector<MetaEvent> metaEvents;
     std::vector<Listener*> listeners;
     std::uint32_t nextTrackId = 1;
+    std::uint32_t nextClipId = 1;
     int batchDepth = 0;
     PendingNotifications pending;
 };

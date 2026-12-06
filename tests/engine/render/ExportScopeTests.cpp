@@ -1,19 +1,23 @@
 #include "engine/render/ExportScope.h"
+#include "model/clip/MidiClip.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
+
+using TrackContentTest::clipOf;
 
 TEST_CASE("only tracks that output to a loaded plugin are rendered", "[export-scope]")
 {
     MidiSequence seq;
     MidiTrack loadedPlugin;
     loadedPlugin.setOutputDestination(MidiTrack::OutputDestination::Plugin);
-    loadedPlugin.addNote({60, 100, 0, 480});
+    loadedPlugin.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(loadedPlugin);
     MidiTrack missingPlugin;
     missingPlugin.setOutputDestination(MidiTrack::OutputDestination::Plugin);
-    missingPlugin.addNote({62, 100, 0, 480});
+    missingPlugin.addClip(MidiClip{0, 0, 0, {{{62, 100, 0, 480}}, {}}});
     seq.addTrack(missingPlugin);
     MidiTrack midiDevice;
-    midiDevice.addNote({64, 100, 0, 480});
+    midiDevice.addClip(MidiClip{0, 0, 0, {{{64, 100, 0, 480}}, {}}});
     seq.addTrack(midiDevice);
     const TrackId loadedPluginTrack = seq.getTrack(0).getId();
 
@@ -38,7 +42,7 @@ TEST_CASE("a track routed to another track's plugin is rendered with it", "[expo
     seq.setTrackOutputDestination(0, MidiTrack::OutputDestination::Plugin);
     seq.setTrackOutputDestination(1, MidiTrack::OutputDestination::Plugin);
     seq.setTrackRouteTarget(1, pluginTrack);
-    seq.addNote(1, {60, 100, 0, 480});
+    seq.addNote(clipOf(seq, 1), {60, 100, 0, 480});
 
     const auto scope =
         makeExportScope(PlaybackSnapshot::build(seq), [pluginTrack](TrackId id) { return id == pluginTrack; });
@@ -64,7 +68,7 @@ TEST_CASE("muted tracks are neither rendered nor counted", "[export-scope]")
     MidiSequence seq;
     MidiTrack track;
     track.setMuted(true);
-    track.addNote({60, 100, 0, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(track);
 
     const auto scope = makeExportScope(PlaybackSnapshot::build(seq), [](TrackId) { return false; });
@@ -79,7 +83,7 @@ TEST_CASE("tracks with no output are neither rendered nor counted", "[export-sco
     MidiSequence seq;
     MidiTrack track;
     track.setOutputDestination(MidiTrack::OutputDestination::None);
-    track.addNote({60, 100, 0, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(track);
 
     const auto scope = makeExportScope(PlaybackSnapshot::build(seq), [](TrackId) { return false; });
@@ -94,8 +98,7 @@ TEST_CASE("the song ends where its last note ends", "[export-scope]")
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 0, 480});
-    track.addNote({62, 100, 960, 960});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}, {62, 100, 960, 960}}, {}}});
     seq.addTrack(track);
 
     CHECK(songEndTick(PlaybackSnapshot::build(seq)) == 1920);
@@ -105,8 +108,11 @@ TEST_CASE("a trailing controller event is inside the song", "[export-scope]")
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 0, 480});
-    track.addEvent({.type = MidiEvent::Type::ControlChange, .tick = 960, .data1 = 64, .data2 = 0});
+    track.addClip(MidiClip{
+        0,
+        0,
+        0,
+        {{{60, 100, 0, 480}}, {{.type = MidiEvent::Type::ControlChange, .tick = 960, .data1 = 64, .data2 = 0}}}});
     seq.addTrack(track);
 
     CHECK(songEndTick(PlaybackSnapshot::build(seq)) == 961);

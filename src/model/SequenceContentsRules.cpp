@@ -1,5 +1,6 @@
 #include "model/SequenceContentsRules.h"
 #include "model/MetaEventRetention.h"
+#include "model/clip/MidiClip.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -98,10 +99,15 @@ bool acceptsMetaEvents(const std::vector<MetaEvent>& events, MetaEventRetention:
            ticksNeverDecrease(events);
 }
 
+bool acceptsClip(const MidiClip& clip)
+{
+    const auto& content = clip.getContent();
+    return std::ranges::all_of(content.notes, acceptsNote) && std::ranges::all_of(content.events, acceptsEvent);
+}
+
 bool acceptsTrack(const MidiTrack& track)
 {
-    return inRange(track.getChannel(), 1, 16) && std::ranges::all_of(track.getNotes(), acceptsNote) &&
-           std::ranges::all_of(track.getEvents(), acceptsEvent) &&
+    return inRange(track.getChannel(), 1, 16) && std::ranges::all_of(track.getClips(), acceptsClip) &&
            std::ranges::all_of(track.getSysExEvents(), acceptsSysEx) && ticksNeverDecrease(track.getSysExEvents()) &&
            acceptsMetaEvents(track.getMetaEvents(), MetaEventRetention::Owner::Track);
 }

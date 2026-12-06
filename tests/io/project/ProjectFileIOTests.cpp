@@ -1,15 +1,19 @@
 #include "io/project/ProjectFileIO.h"
 #include "support/MidiNoteTestHelpers.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <juce_core/juce_core.h>
 #include <vector>
+
+using TrackContentTest::clipOf;
+using TrackContentTest::notesOf;
 
 TEST_CASE("a saved project file opens with the same contents", "[io][projectfile]")
 {
     MidiSequence seq;
     seq.addTrack();
     seq.setTrackName(0, "Piano");
-    seq.addNote(0, {60, 100, 0, 480});
+    seq.addNote(clipOf(seq, 0), {60, 100, 0, 480});
     juce::TemporaryFile temp(".calliope");
 
     REQUIRE(ProjectFileIO::save(seq, {}, temp.getFile()));
@@ -18,7 +22,7 @@ TEST_CASE("a saved project file opens with the same contents", "[io][projectfile
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
     CHECK(loaded->tracks[0].getName() == "Piano");
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}});
 }
 
 TEST_CASE("a file that is not XML does not open", "[io][projectfile]")

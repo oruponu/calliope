@@ -6,21 +6,20 @@
 class NoteDeleteAction : public juce::UndoableAction
 {
 public:
-    NoteDeleteAction(MidiSequence* seq, int trackIndex, int noteIndex)
-        : sequence(seq), trackIdx(trackIndex), noteIdx(noteIndex)
+    NoteDeleteAction(MidiSequence* seq, ClipId clipId, int noteIndex) : sequence(seq), clip(clipId), noteIdx(noteIndex)
     {
     }
 
     bool perform() override
     {
-        deletedNote = sequence->getTrack(trackIdx).getNote(noteIdx);
-        sequence->removeNote(trackIdx, noteIdx);
+        deletedNote = sequence->getClip(clip).getContent().notes[static_cast<size_t>(noteIdx)];
+        sequence->removeNote(clip, noteIdx);
         return true;
     }
 
     bool undo() override
     {
-        sequence->insertNote(trackIdx, noteIdx, deletedNote);
+        sequence->insertNote(clip, noteIdx, deletedNote);
         return true;
     }
 
@@ -28,7 +27,7 @@ public:
 
 private:
     MidiSequence* sequence;
-    int trackIdx;
+    ClipId clip;
     int noteIdx;
     MidiNote deletedNote;
 };

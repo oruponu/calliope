@@ -5,6 +5,7 @@
 #include "model/controller/ControllerLineValue.h"
 #include "model/grid/TimelineGrid.h"
 #include "model/notation/GmPrograms.h"
+#include "model/track/OnlyClip.h"
 #include "session/LayeredNoteEdits.h"
 #include "ui/pianoroll/ContentBeats.h"
 #include "ui/pianoroll/ControllerLaneScale.h"
@@ -341,7 +342,7 @@ void ControllerLaneComponent::mouseDown(const juce::MouseEvent& e)
 
     if (showsProgramChange())
     {
-        const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+        const auto events = activeEvents();
         const int hit = hitTestLabel(e.x);
         if (hit >= 0)
         {
@@ -485,7 +486,7 @@ void ControllerLaneComponent::mouseDrag(const juce::MouseEvent& e)
         if (!kind || !hasActiveTrack())
             return;
         selecting->gesture.currentX = e.x;
-        const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+        const auto events = activeEvents();
         struct LaneGeometry
         {
             const ControllerLaneComponent& lane;
@@ -562,8 +563,8 @@ void ControllerLaneComponent::mouseUp(const juce::MouseEvent&)
     {
         // An edit made elsewhere during the drag leaves base stale; applying it would undo that edit.
         const auto& base = pointDragging->beforeAdd ? *pointDragging->beforeAdd : pointDragging->before;
-        const bool stillCurrent = pointDragging->trackIndex == activeTrackIndex && hasActiveTrack() &&
-                                  sequence->getTrack(activeTrackIndex).getEvents() == base;
+        const bool stillCurrent =
+            pointDragging->trackIndex == activeTrackIndex && hasActiveTrack() && activeEvents() == base;
         if (pointDragging->beforeAdd)
         {
             if (stillCurrent)
@@ -639,7 +640,7 @@ void ControllerLaneComponent::mouseDoubleClick(const juce::MouseEvent& e)
     if (pressed < 0 || e.mods.isPopupMenu() || e.mods.isShiftDown() || valueEditSession.isOpen() ||
         hitTestPoint(e.x, e.y) != pressed)
         return;
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     applyPointEdit("Delete Controller Point", events, ControllerPointEdits::remove(events, {pressed}));
 }
 
@@ -1016,7 +1017,7 @@ void ControllerLaneComponent::drawProgramChange(juce::Graphics& g)
         if (trackIdx < 0 || trackIdx >= sequence->getNumTracks())
             continue;
 
-        const auto& trackEvents = displayedEvents(trackIdx);
+        const auto trackEvents = displayedEvents(trackIdx);
         bool isActive = (trackIdx == activeTrackIndex);
         float alpha = isActive ? 0.85f : 0.3f;
 
@@ -1205,7 +1206,7 @@ void ControllerLaneComponent::drawControllerPoints(juce::Graphics& g, const Cont
                                                    juce::Colour colour, float alpha)
 {
     using namespace calliope::theme;
-    const auto& events = displayedEvents(trackIndex);
+    const auto events = displayedEvents(trackIndex);
     std::vector<int> points;
     for (int i = 0; i < static_cast<int>(events.size()); ++i)
         if (kind.matches(events[static_cast<size_t>(i)]))
@@ -1282,12 +1283,17 @@ std::optional<ControllerKind> ControllerLaneComponent::editedKind() const
     return std::nullopt;
 }
 
-const std::vector<MidiEvent>& ControllerLaneComponent::displayedEvents(int trackIndex) const
+std::vector<MidiEvent> ControllerLaneComponent::displayedEvents(int trackIndex) const
 {
     if (const auto* dragging = std::get_if<PointDragging>(&drag);
         dragging != nullptr && dragging->trackIndex == trackIndex)
         return dragging->preview.events;
-    return sequence->getTrack(trackIndex).getEvents();
+    return onlyClip(sequence->getTrack(trackIndex)).songEvents();
+}
+
+std::vector<MidiEvent> ControllerLaneComponent::activeEvents() const
+{
+    return onlyClip(sequence->getTrack(activeTrackIndex)).songEvents();
 }
 
 std::set<int> ControllerLaneComponent::displayedSelection() const
@@ -1315,7 +1321,7 @@ int ControllerLaneComponent::hitTestPoint(int x, int y) const
     if (!kind || showsProgramChange() || !hasActiveTrack() || isOnLabelPanel(x))
         return -1;
 
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     std::vector<int> points;
     for (int i = 0; i < static_cast<int>(events.size()); ++i)
         if (kind->matches(events[static_cast<size_t>(i)]))
@@ -1339,7 +1345,7 @@ int ControllerLaneComponent::hitTestLabel(int x) const
     if (!hasActiveTrack() || isOnLabelPanel(x))
         return -1;
 
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     const auto tick = ProgramChangeEdits::blockTickAt(events, xToTick(x));
     if (!tick)
         return -1;
@@ -1380,7 +1386,7 @@ TimelineGrid ControllerLaneComponent::snapGrid(const juce::ModifierKeys& mods) c
 
 void ControllerLaneComponent::pointMouseDown(const juce::MouseEvent& e, const ControllerKind& kind)
 {
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     if (const int hit = hitTestPoint(e.x, e.y); hit >= 0)
     {
         if (e.mods.isShiftDown())
@@ -1436,11 +1442,10 @@ void ControllerLaneComponent::applyPointEdit(const juce::String& transactionName
 {
     if (!hasActiveTrack())
         return;
-    // Copied first: before may be the track's own list, which the edit replaces.
-    auto previous = before;
+    const auto& clip = onlyClip(sequence->getTrack(activeTrackIndex));
     auto selected = result.selected;
-    performReplaceEvents(undoHistory, sequence, transactionName, sequence->getTrack(activeTrackIndex).getId(),
-                         std::move(previous), result.events);
+    performReplaceEvents(undoHistory, sequence, transactionName, clip.getId(), clip.toContentEvents(before),
+                         clip.toContentEvents(result.events));
     // The edit's own notification clears the selection, so the new one is set afterwards.
     selectPoints(std::move(selected));
 }
@@ -1486,7 +1491,7 @@ void ControllerLaneComponent::openValueEditor(int eventIndex)
     const auto kind = editedKind();
     if (!kind || !hasActiveTrack())
         return;
-    const auto& event = sequence->getTrack(activeTrackIndex).getEvent(eventIndex);
+    const auto event = activeEvents()[static_cast<size_t>(eventIndex)];
     const bool bend = kind->type == MidiEvent::Type::PitchBend;
     const int value = kind->valueOf(event);
     const int displayed = bend ? ControllerLaneScale::displayedPitchBend(value) : value;
@@ -1509,7 +1514,7 @@ void ControllerLaneComponent::commitValueEdit(int displayedValue)
     const auto kind = editedKind();
     if (!kind || !hasActiveTrack())
         return;
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     if (draft.eventIndex < 0 || draft.eventIndex >= static_cast<int>(events.size()) ||
         !kind->matches(events[static_cast<size_t>(draft.eventIndex)]))
         return;
@@ -1527,7 +1532,7 @@ void ControllerLaneComponent::openProgramBrowser(int tick, int anchorX)
     if (!hasActiveTrack())
         return;
 
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     const auto voice = ProgramChangeEdits::voiceAt(events, tick);
     const auto anchor = juce::Rectangle<int>(anchorX, getDrawAreaTop(), 1, getDrawAreaHeight());
 
@@ -1546,7 +1551,7 @@ void ControllerLaneComponent::commitProgram(const ProgramVoice& voice)
     if (!showsProgramChange() || !hasActiveTrack() || draft.trackIndex != activeTrackIndex)
         return;
 
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     if (events != draft.eventsAtOpen)
         return;
 
@@ -1576,8 +1581,7 @@ bool ControllerLaneComponent::hasPointSelection() const
 bool ControllerLaneComponent::canSelectAllPoints() const
 {
     const auto kind = editedKind();
-    return kind && hasActiveTrack() &&
-           !ControllerPointEdits::allPoints(sequence->getTrack(activeTrackIndex).getEvents(), *kind).empty();
+    return kind && hasActiveTrack() && !ControllerPointEdits::allPoints(activeEvents(), *kind).empty();
 }
 
 void ControllerLaneComponent::showAndSelectPoints(const ControllerKind& kind, std::set<int> eventIndices)
@@ -1605,14 +1609,14 @@ void ControllerLaneComponent::selectAllPoints()
     const auto kind = editedKind();
     if (!kind || !hasActiveTrack())
         return;
-    selectPoints(ControllerPointEdits::allPoints(sequence->getTrack(activeTrackIndex).getEvents(), *kind));
+    selectPoints(ControllerPointEdits::allPoints(activeEvents(), *kind));
 }
 
 void ControllerLaneComponent::copySelectedPoints()
 {
     if (!hasPointSelection())
         return;
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     clipboard.setControllerPoints(showsProgramChange()
                                       ? ProgramChangeEdits::copy(events, pointSelection.indices())
                                       : ControllerPointEdits::copy(events, *editedKind(), pointSelection.indices()));
@@ -1623,7 +1627,7 @@ void ControllerLaneComponent::cutSelectedPoints()
     if (!hasPointSelection())
         return;
     copySelectedPoints();
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     const auto result = showsProgramChange() ? ProgramChangeEdits::remove(events, pointSelection.indices())
                                              : ControllerPointEdits::remove(events, pointSelection.indices());
     applyPointEdit(showsProgramChange() ? "Cut Program Changes" : "Cut Controller Points", events, result);
@@ -1633,7 +1637,7 @@ void ControllerLaneComponent::deleteSelectedPoints()
 {
     if (!hasPointSelection())
         return;
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     const auto result = showsProgramChange() ? ProgramChangeEdits::remove(events, pointSelection.indices())
                                              : ControllerPointEdits::remove(events, pointSelection.indices());
     applyPointEdit(showsProgramChange() ? "Delete Program Changes" : "Delete Controller Points", events, result);
@@ -1652,7 +1656,7 @@ void ControllerLaneComponent::pastePoints(int atTick)
     if (!canPastePoints())
         return;
     valueEditSession.close();
-    const auto& events = sequence->getTrack(activeTrackIndex).getEvents();
+    const auto events = activeEvents();
     const auto result =
         showsProgramChange()
             ? ProgramChangeEdits::paste(events, clipboard.getControllerPoints().points, atTick)

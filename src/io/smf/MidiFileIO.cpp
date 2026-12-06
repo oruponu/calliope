@@ -2,8 +2,10 @@
 #include "io/smf/MetaText.h"
 #include "model/MetaEventRetention.h"
 #include "model/SequenceContentsRules.h"
+#include "model/clip/ClipContent.h"
+#include "model/clip/ClipFlattening.h"
+#include "model/clip/MidiClip.h"
 #include "model/controller/ControllerPointConversion.h"
-#include "model/controller/ControllerRamps.h"
 #include "model/harmony/ChordChangeList.h"
 #include "model/harmony/KeySignatureChange.h"
 #include "model/harmony/KeySignatureChangeList.h"
@@ -189,10 +191,8 @@ bool MidiFileIO::save(const MidiSequence& sequence, const juce::File& file)
                 lastTick = sysEx.tick;
         }
 
-        for (int i = 0; i < track.getNumNotes(); ++i)
+        for (const auto& note : ClipFlattening::playedNotes(track.getClips()))
         {
-            const auto& note = track.getNote(i);
-
             auto noteOn =
                 juce::MidiMessage::noteOn(trackChannel, note.noteNumber, static_cast<juce::uint8>(note.velocity));
             noteOn.setTimeStamp(note.startTick);
@@ -206,7 +206,7 @@ bool MidiFileIO::save(const MidiSequence& sequence, const juce::File& file)
                 lastTick = note.endTick();
         }
 
-        for (const auto& event : expandControllerRamps(track.getEvents()))
+        for (const auto& event : ClipFlattening::playedEvents(track.getClips()))
         {
             juce::MidiMessage msg;
 
@@ -357,6 +357,8 @@ std::optional<SequenceContents> MidiFileIO::load(const juce::File& file)
     contents.keySignatureChanges = std::move(keySignatureChanges);
     contents.chordChanges = std::move(chordChanges);
 
+    std::vector<ClipContent> trackContents;
+
     if (format == 0)
     {
         // Format 0: SysEx goes to its own track, then one track per channel
@@ -402,6 +404,7 @@ std::optional<SequenceContents> MidiFileIO::load(const juce::File& file)
             track.setChannel(ch);
             channelTrackIndex[ch] = index;
         }
+        trackContents.resize(contents.tracks.size());
 
         for (int t = 0; t < midiFile.getNumTracks(); ++t)
         {
@@ -416,7 +419,7 @@ std::optional<SequenceContents> MidiFileIO::load(const juce::File& file)
 
                 if (msg.isNoteOn())
                 {
-                    auto& track = contents.tracks[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
+                    auto& content = trackContents[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
 
                     int noteNumber = msg.getNoteNumber();
                     int velocity = msg.getVelocity();
@@ -426,49 +429,49 @@ std::optional<SequenceContents> MidiFileIO::load(const juce::File& file)
                     if (event->noteOffObject != nullptr)
                         endTick = static_cast<int>(event->noteOffObject->message.getTimeStamp());
 
-                    track.addNote({noteNumber, velocity, startTick, endTick - startTick});
+                    content.notes.push_back({noteNumber, velocity, startTick, endTick - startTick});
                 }
                 else if (msg.isController())
                 {
-                    auto& track = contents.tracks[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
+                    auto& content = trackContents[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
 
-                    track.addEvent({.type = MidiEvent::Type::ControlChange,
-                                    .tick = static_cast<int>(msg.getTimeStamp()),
-                                    .data1 = msg.getControllerNumber(),
-                                    .data2 = msg.getControllerValue()});
+                    content.events.push_back({.type = MidiEvent::Type::ControlChange,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getControllerNumber(),
+                                              .data2 = msg.getControllerValue()});
                 }
                 else if (msg.isProgramChange())
                 {
-                    auto& track = contents.tracks[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
+                    auto& content = trackContents[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
 
-                    track.addEvent({.type = MidiEvent::Type::ProgramChange,
-                                    .tick = static_cast<int>(msg.getTimeStamp()),
-                                    .data1 = msg.getProgramChangeNumber()});
+                    content.events.push_back({.type = MidiEvent::Type::ProgramChange,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getProgramChangeNumber()});
                 }
                 else if (msg.isPitchWheel())
                 {
-                    auto& track = contents.tracks[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
+                    auto& content = trackContents[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
 
-                    track.addEvent({.type = MidiEvent::Type::PitchBend,
-                                    .tick = static_cast<int>(msg.getTimeStamp()),
-                                    .data1 = msg.getPitchWheelValue()});
+                    content.events.push_back({.type = MidiEvent::Type::PitchBend,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getPitchWheelValue()});
                 }
                 else if (msg.isChannelPressure())
                 {
-                    auto& track = contents.tracks[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
+                    auto& content = trackContents[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
 
-                    track.addEvent({.type = MidiEvent::Type::ChannelPressure,
-                                    .tick = static_cast<int>(msg.getTimeStamp()),
-                                    .data1 = msg.getChannelPressureValue()});
+                    content.events.push_back({.type = MidiEvent::Type::ChannelPressure,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getChannelPressureValue()});
                 }
                 else if (msg.isAftertouch())
                 {
-                    auto& track = contents.tracks[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
+                    auto& content = trackContents[static_cast<size_t>(channelTrackIndex[msg.getChannel()])];
 
-                    track.addEvent({.type = MidiEvent::Type::KeyPressure,
-                                    .tick = static_cast<int>(msg.getTimeStamp()),
-                                    .data1 = msg.getNoteNumber(),
-                                    .data2 = msg.getAfterTouchValue()});
+                    content.events.push_back({.type = MidiEvent::Type::KeyPressure,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getNoteNumber(),
+                                              .data2 = msg.getAfterTouchValue()});
                 }
             }
         }
@@ -483,6 +486,7 @@ std::optional<SequenceContents> MidiFileIO::load(const juce::File& file)
             sorted.updateMatchedPairs();
 
             MidiTrack* track = nullptr;
+            ClipContent content;
             juce::String trackName;
             std::optional<int> prefixChannel;
             std::optional<int> firstChannel;
@@ -534,7 +538,7 @@ std::optional<SequenceContents> MidiFileIO::load(const juce::File& file)
                 }
                 else if (msg.isNoteOn())
                 {
-                    auto& channelTrack = trackForChannel(msg.getChannel());
+                    trackForChannel(msg.getChannel());
 
                     int noteNumber = msg.getNoteNumber();
                     int velocity = msg.getVelocity();
@@ -544,49 +548,49 @@ std::optional<SequenceContents> MidiFileIO::load(const juce::File& file)
                     if (event->noteOffObject != nullptr)
                         endTick = static_cast<int>(event->noteOffObject->message.getTimeStamp());
 
-                    channelTrack.addNote({noteNumber, velocity, startTick, endTick - startTick});
+                    content.notes.push_back({noteNumber, velocity, startTick, endTick - startTick});
                 }
                 else if (msg.isController())
                 {
-                    auto& channelTrack = trackForChannel(msg.getChannel());
+                    trackForChannel(msg.getChannel());
 
-                    channelTrack.addEvent({.type = MidiEvent::Type::ControlChange,
-                                           .tick = static_cast<int>(msg.getTimeStamp()),
-                                           .data1 = msg.getControllerNumber(),
-                                           .data2 = msg.getControllerValue()});
+                    content.events.push_back({.type = MidiEvent::Type::ControlChange,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getControllerNumber(),
+                                              .data2 = msg.getControllerValue()});
                 }
                 else if (msg.isProgramChange())
                 {
-                    auto& channelTrack = trackForChannel(msg.getChannel());
+                    trackForChannel(msg.getChannel());
 
-                    channelTrack.addEvent({.type = MidiEvent::Type::ProgramChange,
-                                           .tick = static_cast<int>(msg.getTimeStamp()),
-                                           .data1 = msg.getProgramChangeNumber()});
+                    content.events.push_back({.type = MidiEvent::Type::ProgramChange,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getProgramChangeNumber()});
                 }
                 else if (msg.isPitchWheel())
                 {
-                    auto& channelTrack = trackForChannel(msg.getChannel());
+                    trackForChannel(msg.getChannel());
 
-                    channelTrack.addEvent({.type = MidiEvent::Type::PitchBend,
-                                           .tick = static_cast<int>(msg.getTimeStamp()),
-                                           .data1 = msg.getPitchWheelValue()});
+                    content.events.push_back({.type = MidiEvent::Type::PitchBend,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getPitchWheelValue()});
                 }
                 else if (msg.isChannelPressure())
                 {
-                    auto& channelTrack = trackForChannel(msg.getChannel());
+                    trackForChannel(msg.getChannel());
 
-                    channelTrack.addEvent({.type = MidiEvent::Type::ChannelPressure,
-                                           .tick = static_cast<int>(msg.getTimeStamp()),
-                                           .data1 = msg.getChannelPressureValue()});
+                    content.events.push_back({.type = MidiEvent::Type::ChannelPressure,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getChannelPressureValue()});
                 }
                 else if (msg.isAftertouch())
                 {
-                    auto& channelTrack = trackForChannel(msg.getChannel());
+                    trackForChannel(msg.getChannel());
 
-                    channelTrack.addEvent({.type = MidiEvent::Type::KeyPressure,
-                                           .tick = static_cast<int>(msg.getTimeStamp()),
-                                           .data1 = msg.getNoteNumber(),
-                                           .data2 = msg.getAfterTouchValue()});
+                    content.events.push_back({.type = MidiEvent::Type::KeyPressure,
+                                              .tick = static_cast<int>(msg.getTimeStamp()),
+                                              .data1 = msg.getNoteNumber(),
+                                              .data2 = msg.getAfterTouchValue()});
                 }
                 else if (const auto sysEx = readSysEx(msg))
                 {
@@ -608,14 +612,25 @@ std::optional<SequenceContents> MidiFileIO::load(const juce::File& file)
 
             if (track && trackName.isNotEmpty())
                 track->setName(trackName.toStdString());
+
+            if (track)
+            {
+                trackContents.resize(contents.tracks.size());
+                trackContents.back() = std::move(content);
+            }
         }
     }
 
     if (contents.tracks.empty())
         contents.tracks.emplace_back();
 
-    for (auto& track : contents.tracks)
-        track.setEvents(convertStepsToPoints(track.getEvents()));
+    trackContents.resize(contents.tracks.size());
+    for (size_t i = 0; i < contents.tracks.size(); ++i)
+    {
+        auto& content = trackContents[i];
+        content.events = convertStepsToPoints(content.events);
+        contents.tracks[i].addClip(MidiClip{0, 0, 0, std::move(content)});
+    }
 
     // A song the project file would reject could not be reopened after saving.
     if (!SequenceContentsRules::accepts(contents))

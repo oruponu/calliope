@@ -1,5 +1,6 @@
 #include "session/EditableNotes.h"
 #include "engine/recording/HeldTakeNote.h"
+#include "model/track/OnlyClip.h"
 #include <algorithm>
 #include <ranges>
 
@@ -23,9 +24,14 @@ std::optional<MidiNote> EditableNotes::find(const NoteRef& ref) const
     const auto& track = sequence.getTrack(ref.trackIndex);
     if (!ref.isRecorded())
     {
-        if (ref.noteIndex < 0 || ref.noteIndex >= track.getNumNotes())
+        const int clipIndex = track.indexOfClip(ref.clip);
+        if (clipIndex < 0)
             return std::nullopt;
-        return track.getNote(ref.noteIndex);
+        const auto& clip = track.getClips()[static_cast<size_t>(clipIndex)];
+        const auto& notes = clip.getContent().notes;
+        if (ref.noteIndex < 0 || ref.noteIndex >= static_cast<int>(notes.size()))
+            return std::nullopt;
+        return clip.toSongNote(notes[static_cast<size_t>(ref.noteIndex)]);
     }
     if (layer == nullptr)
         return std::nullopt;
@@ -58,8 +64,10 @@ std::vector<std::pair<NoteRef, MidiNote>> EditableNotes::onTrack(int trackIndex)
     if (trackIndex < 0 || trackIndex >= sequence.getNumTracks())
         return notes;
     const auto& track = sequence.getTrack(trackIndex);
-    for (int i = 0; i < track.getNumNotes(); ++i)
-        notes.push_back({{trackIndex, i}, track.getNote(i)});
+    const auto& clip = onlyClip(track);
+    const auto& stored = clip.getContent().notes;
+    for (int i = 0; i < static_cast<int>(stored.size()); ++i)
+        notes.push_back({{trackIndex, clip.getId(), i}, clip.toSongNote(stored[static_cast<size_t>(i)])});
     if (layer == nullptr)
         return notes;
 
@@ -69,11 +77,11 @@ std::vector<std::pair<NoteRef, MidiNote>> EditableNotes::onTrack(int trackIndex)
         const auto& recordedNotes = recorded->second.notes;
         const auto& ids = recorded->second.noteIds;
         for (size_t i = 0; i < recordedNotes.size() && i < ids.size(); ++i)
-            notes.push_back({{trackIndex, ids[i], NoteLayer::Recording}, recordedNotes[i]});
+            notes.push_back({{trackIndex, ClipId{}, ids[i], NoteLayer::Recording}, recordedNotes[i]});
     }
     for (const auto& held : layer->getHeldNotes())
         if (held.track == track.getId())
-            notes.push_back({{trackIndex, held.id, NoteLayer::Recording}, heldAsNote(held, playheadTick)});
+            notes.push_back({{trackIndex, ClipId{}, held.id, NoteLayer::Recording}, heldAsNote(held, playheadTick)});
     return notes;
 }
 

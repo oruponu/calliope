@@ -1,5 +1,6 @@
 #include "ui/eventlist/EventListItems.h"
 #include "model/controller/ControllerPointConversion.h"
+#include "model/track/OnlyClip.h"
 #include <algorithm>
 #include <iterator>
 #include <ranges>
@@ -94,18 +95,30 @@ std::vector<EventListItem> EventListItems::build(const MidiSequence& sequence, c
         const auto& metaEvents = track.getMetaEvents();
         for (int i = 0; i < static_cast<int>(metaEvents.size()); ++i)
             items.push_back(metaItem(metaEvents[static_cast<size_t>(i)], trackIdx, i));
-        for (int i = 0; i < track.getNumNotes(); ++i)
-            items.push_back(noteItem(shown({trackIdx, i}, track.getNote(i)), trackIdx, i));
+        const auto& clip = onlyClip(track);
+        const auto& clipNotes = clip.getContent().notes;
+        for (int i = 0; i < static_cast<int>(clipNotes.size()); ++i)
+        {
+            const NoteRef ref{trackIdx, clip.getId(), i};
+            auto item = noteItem(shown(ref, clip.toSongNote(clipNotes[static_cast<size_t>(i)])), trackIdx, i);
+            item.clip = clip.getId();
+            items.push_back(item);
+        }
         const auto& sysExEvents = track.getSysExEvents();
         for (int i = 0; i < static_cast<int>(sysExEvents.size()); ++i)
             items.push_back(sysExItem(sysExEvents[static_cast<size_t>(i)], trackIdx, i));
         const auto& dragged = preview.draggedEvents;
-        const auto& events =
-            dragged.has_value() && dragged->trackIndex == trackIdx ? dragged->events : track.getEvents();
+        const auto events =
+            dragged.has_value() && dragged->trackIndex == trackIdx ? dragged->events : clip.songEvents();
         const auto unsent = unsentControllerPoints(events);
         for (int i = 0; i < static_cast<int>(events.size()); ++i)
-            if (!unsent[static_cast<size_t>(i)])
-                items.push_back(eventItem(events[static_cast<size_t>(i)], trackIdx, i));
+        {
+            if (unsent[static_cast<size_t>(i)])
+                continue;
+            auto item = eventItem(events[static_cast<size_t>(i)], trackIdx, i);
+            item.clip = clip.getId();
+            items.push_back(item);
+        }
 
         if (layer == nullptr)
             continue;
@@ -123,7 +136,7 @@ std::vector<EventListItem> EventListItems::build(const MidiSequence& sequence, c
         const auto& ids = recorded->second.noteIds;
         for (size_t i = 0; i < notes.size() && i < ids.size(); ++i)
         {
-            auto item = noteItem(shown({trackIdx, ids[i], NoteLayer::Recording}, notes[i]), trackIdx, ids[i]);
+            auto item = noteItem(shown({trackIdx, ClipId{}, ids[i], NoteLayer::Recording}, notes[i]), trackIdx, ids[i]);
             item.isRecording = true;
             items.push_back(item);
         }
@@ -151,7 +164,8 @@ std::vector<EventListItem> EventListItems::build(const MidiSequence& sequence, c
 
 NoteRef EventListItems::noteRefOf(const EventListItem& item)
 {
-    return {item.trackIndex, item.sourceIndex, item.isRecording ? NoteLayer::Recording : NoteLayer::Sequence};
+    return {item.trackIndex, item.clip, item.sourceIndex,
+            item.isRecording ? NoteLayer::Recording : NoteLayer::Sequence};
 }
 
 int EventListItems::playheadRow(const std::vector<EventListItem>& items, double tick)

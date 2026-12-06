@@ -1,3 +1,5 @@
+#include "model/clip/MidiClip.h"
+#include "model/track/OnlyClip.h"
 #include "support/ChordTestHelpers.h"
 #include "support/KeySignatureStringMaker.h"
 #include "support/MetaEventStringMaker.h"
@@ -6,11 +8,15 @@
 #include "support/MidiNoteTestHelpers.h"
 #include "support/SysExEventStringMaker.h"
 #include "support/TimeSignatureStringMaker.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cstdint>
 #include <utility>
 #include <vector>
+
+using TrackContentTest::eventsOf;
+using TrackContentTest::notesOf;
 
 using Catch::Matchers::WithinAbs;
 
@@ -23,16 +29,14 @@ TEST_CASE("notes keep their pitch, velocity, position and length", "[io][midifil
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 0, 480});
-    track.addNote({64, 1, 240, 30});
-    track.addNote({127, 127, 1920, 3840});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}, {64, 1, 240, 30}, {127, 127, 1920, 3840}}, {}}});
     seq.addTrack(track);
 
     const auto loaded = MidiFileTest::saveAndLoad(seq);
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getNotes() ==
+    CHECK(notesOf(loaded->tracks[0]) ==
           std::vector<MidiNote>{{60, 100, 0, 480}, {64, 1, 240, 30}, {127, 127, 1920, 3840}});
 }
 
@@ -40,52 +44,54 @@ TEST_CASE("notes are loaded in time order", "[io][midifile]")
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({64, 100, 960, 480});
-    track.addNote({60, 100, 0, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{64, 100, 960, 480}, {60, 100, 0, 480}}, {}}});
     seq.addTrack(track);
 
     const auto loaded = MidiFileTest::saveAndLoad(seq);
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}, {64, 100, 960, 480}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}, {64, 100, 960, 480}});
 }
 
 TEST_CASE("back-to-back notes of the same pitch keep their lengths", "[io][midifile]")
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 0, 480});
-    track.addNote({60, 90, 480, 240});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}, {60, 90, 480, 240}}, {}}});
     seq.addTrack(track);
 
     const auto loaded = MidiFileTest::saveAndLoad(seq);
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}, {60, 90, 480, 240}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}, {60, 90, 480, 240}});
 }
 
 TEST_CASE("channel events keep their type, position and values", "[io][midifile]")
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addEvent({MidiEvent::Type::ProgramChange, 0, 41, 0});
-    track.addEvent({MidiEvent::Type::ControlChange, 120, 7, 90});
-    track.addEvent({MidiEvent::Type::PitchBend, 240, 16383, 0});
-    track.addEvent({MidiEvent::Type::ChannelPressure, 360, 64, 0});
-    track.addEvent({MidiEvent::Type::KeyPressure, 480, 60, 33});
+    track.addClip(MidiClip{0,
+                           0,
+                           0,
+                           {{},
+                            {{MidiEvent::Type::ProgramChange, 0, 41, 0},
+                             {MidiEvent::Type::ControlChange, 120, 7, 90},
+                             {MidiEvent::Type::PitchBend, 240, 16383, 0},
+                             {MidiEvent::Type::ChannelPressure, 360, 64, 0},
+                             {MidiEvent::Type::KeyPressure, 480, 60, 33}}}});
     seq.addTrack(track);
 
     const auto loaded = MidiFileTest::saveAndLoad(seq);
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getEvents() == std::vector<MidiEvent>{{MidiEvent::Type::ProgramChange, 0, 41, 0},
-                                                                  {MidiEvent::Type::ControlChange, 120, 7, 90, true},
-                                                                  {MidiEvent::Type::PitchBend, 240, 16383, 0, true},
-                                                                  {MidiEvent::Type::ChannelPressure, 360, 64, 0},
-                                                                  {MidiEvent::Type::KeyPressure, 480, 60, 33}});
+    CHECK(eventsOf(loaded->tracks[0]) == std::vector<MidiEvent>{{MidiEvent::Type::ProgramChange, 0, 41, 0},
+                                                                {MidiEvent::Type::ControlChange, 120, 7, 90, true},
+                                                                {MidiEvent::Type::PitchBend, 240, 16383, 0, true},
+                                                                {MidiEvent::Type::ChannelPressure, 360, 64, 0},
+                                                                {MidiEvent::Type::KeyPressure, 480, 60, 33}});
 }
 
 TEST_CASE("sysex keeps its bytes, position and order", "[io][midifile][sysex]")
@@ -105,6 +111,22 @@ TEST_CASE("sysex keeps its bytes, position and order", "[io][midifile][sysex]")
     REQUIRE(loaded->tracks.size() == 1);
     CHECK(loaded->tracks[0].getSysExEvents() ==
           std::vector<SysExEvent>{{0, gsReset}, {0, parameterChange}, {960, xgReset}});
+}
+
+TEST_CASE("A track with only sysex loads with one empty clip and keeps its sysex", "[io][midifile][sysex][clip]")
+{
+    MidiSequence seq;
+    MidiTrack track;
+    track.addSysEx({480, gsReset});
+    seq.addTrack(track);
+
+    const auto loaded = MidiFileTest::saveAndLoad(seq);
+
+    REQUIRE(loaded);
+    REQUIRE(loaded->tracks.size() == 1);
+    REQUIRE(loaded->tracks[0].getClips().size() == 1);
+    CHECK(onlyClip(loaded->tracks[0]).getContent() == ClipContent{});
+    CHECK(loaded->tracks[0].getSysExEvents() == std::vector<SysExEvent>{{480, gsReset}});
 }
 
 TEST_CASE("a long sysex survives the round trip", "[io][midifile][sysex]")
@@ -146,8 +168,7 @@ TEST_CASE("at the same tick, sysex is written before channel events and notes", 
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 7, 100});
-    track.addNote({60, 100, 0, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {{MidiEvent::Type::ControlChange, 0, 7, 100}}}});
     track.addSysEx({0, gsReset});
     seq.addTrack(track);
     juce::TemporaryFile temp(".mid");
@@ -179,7 +200,7 @@ TEST_CASE("the end of track comes after the last sysex", "[io][midifile][sysex]"
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 0, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     track.addSysEx({1920, gsReset});
     seq.addTrack(track);
     juce::TemporaryFile temp(".mid");
@@ -274,8 +295,7 @@ TEST_CASE("at the same tick, meta events are written before sysex, channel event
     MidiSequence seq;
     MidiTrack track;
     track.setName("Piano");
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 7, 100});
-    track.addNote({60, 100, 0, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {{MidiEvent::Type::ControlChange, 0, 7, 100}}}});
     track.addSysEx({0, gsReset});
     track.addMetaEvent({0, 0x05, {'a'}});
     seq.addTrack(track);
@@ -327,7 +347,7 @@ TEST_CASE("the end of track comes after the last meta event", "[io][midifile][me
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 0, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     track.addMetaEvent({1920, 0x05, {'a'}});
     seq.addTrack(track);
     juce::TemporaryFile temp(".mid");
@@ -388,12 +408,12 @@ TEST_CASE("tracks keep their order, names and channels", "[io][midifile]")
     MidiTrack piano;
     piano.setName("Piano");
     piano.setChannel(1);
-    piano.addNote({60, 100, 0, 480});
+    piano.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(piano);
     MidiTrack drums;
     drums.setName("ドラム");
     drums.setChannel(10);
-    drums.addNote({36, 100, 0, 120});
+    drums.addClip(MidiClip{0, 0, 0, {{{36, 100, 0, 120}}, {}}});
     seq.addTrack(drums);
 
     const auto loaded = MidiFileTest::saveAndLoad(seq);
@@ -402,10 +422,10 @@ TEST_CASE("tracks keep their order, names and channels", "[io][midifile]")
     REQUIRE(loaded->tracks.size() == 2);
     CHECK(loaded->tracks[0].getName() == "Piano");
     CHECK(loaded->tracks[0].getChannel() == 1);
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}});
     CHECK(loaded->tracks[1].getName() == "ドラム");
     CHECK(loaded->tracks[1].getChannel() == 10);
-    CHECK(loaded->tracks[1].getNotes() == std::vector<MidiNote>{{36, 100, 0, 120}});
+    CHECK(notesOf(loaded->tracks[1]) == std::vector<MidiNote>{{36, 100, 0, 120}});
 }
 
 TEST_CASE("tracks without notes or events keep their order, names and channels", "[io][midifile]")
@@ -418,7 +438,7 @@ TEST_CASE("tracks without notes or events keep their order, names and channels",
     MidiTrack piano;
     piano.setName("Piano");
     piano.setChannel(2);
-    piano.addNote({60, 100, 0, 480});
+    piano.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(piano);
     MidiTrack unnamed;
     unnamed.setChannel(16);
@@ -430,13 +450,13 @@ TEST_CASE("tracks without notes or events keep their order, names and channels",
     REQUIRE(loaded->tracks.size() == 3);
     CHECK(loaded->tracks[0].getName() == "Strings");
     CHECK(loaded->tracks[0].getChannel() == 5);
-    CHECK(loaded->tracks[0].getNumNotes() == 0);
+    CHECK(notesOf(loaded->tracks[0]).empty());
     CHECK(loaded->tracks[1].getName() == "Piano");
     CHECK(loaded->tracks[1].getChannel() == 2);
-    CHECK(loaded->tracks[1].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(loaded->tracks[1]) == std::vector<MidiNote>{{60, 100, 0, 480}});
     CHECK(loaded->tracks[2].getName().empty());
     CHECK(loaded->tracks[2].getChannel() == 16);
-    CHECK(loaded->tracks[2].getNumNotes() == 0);
+    CHECK(notesOf(loaded->tracks[2]).empty());
 }
 
 TEST_CASE("the resolution is kept", "[io][midifile]")
@@ -445,7 +465,7 @@ TEST_CASE("the resolution is kept", "[io][midifile]")
     SequenceContents contents;
     contents.timeline.setTicksPerQuarterNote(960);
     MidiTrack track;
-    track.addNote({60, 100, 960, 960});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 960, 960}}, {}}});
     contents.tracks.push_back(track);
     seq.replaceContents(std::move(contents));
 
@@ -454,7 +474,7 @@ TEST_CASE("the resolution is kept", "[io][midifile]")
     REQUIRE(loaded);
     CHECK(loaded->timeline.getTicksPerQuarterNote() == 960);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 960, 960}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 960, 960}});
 }
 
 TEST_CASE("tempo changes keep their positions and tempos", "[io][midifile]")
@@ -528,8 +548,8 @@ TEST_CASE("a sequence without tracks loads as one empty track", "[io][midifile]"
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getNumNotes() == 0);
-    CHECK(loaded->tracks[0].getNumEvents() == 0);
+    CHECK(notesOf(loaded->tracks[0]).empty());
+    CHECK(eventsOf(loaded->tracks[0]).empty());
 }
 
 TEST_CASE("saving to a file that cannot be written fails", "[io][midifile]")
@@ -546,40 +566,39 @@ TEST_CASE("ramps are written as the filled-in values", "[io][midifile]")
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 1, 0});
-    track.addEvent({MidiEvent::Type::ControlChange, 4, 1, 4, true});
+    track.addClip(MidiClip{
+        0, 0, 0, {{}, {{MidiEvent::Type::ControlChange, 0, 1, 0}, {MidiEvent::Type::ControlChange, 4, 1, 4, true}}}});
     seq.addTrack(track);
 
     const auto loaded = MidiFileTest::saveAndLoad(seq);
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getEvents() == std::vector<MidiEvent>{{MidiEvent::Type::ControlChange, 0, 1, 0, true},
-                                                                  {MidiEvent::Type::ControlChange, 1, 1, 1, true},
-                                                                  {MidiEvent::Type::ControlChange, 2, 1, 2, true},
-                                                                  {MidiEvent::Type::ControlChange, 3, 1, 3, true},
-                                                                  {MidiEvent::Type::ControlChange, 4, 1, 4, true}});
+    CHECK(eventsOf(loaded->tracks[0]) == std::vector<MidiEvent>{{MidiEvent::Type::ControlChange, 0, 1, 0, true},
+                                                                {MidiEvent::Type::ControlChange, 1, 1, 1, true},
+                                                                {MidiEvent::Type::ControlChange, 2, 1, 2, true},
+                                                                {MidiEvent::Type::ControlChange, 3, 1, 3, true},
+                                                                {MidiEvent::Type::ControlChange, 4, 1, 4, true}});
 }
 
 TEST_CASE("steps are loaded as points and saved back as they were", "[io][midifile]")
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 11, 50});
-    track.addEvent({MidiEvent::Type::ControlChange, 1920, 11, 100});
+    track.addClip(MidiClip{
+        0, 0, 0, {{}, {{MidiEvent::Type::ControlChange, 0, 11, 50}, {MidiEvent::Type::ControlChange, 1920, 11, 100}}}});
     seq.addTrack(track);
 
     const auto loaded = MidiFileTest::saveAndLoad(seq);
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getEvents() ==
-          std::vector<MidiEvent>{{MidiEvent::Type::ControlChange, 0, 11, 50, true},
-                                 {MidiEvent::Type::ControlChange, 1920, 11, 50, true},
-                                 {MidiEvent::Type::ControlChange, 1920, 11, 100, true}});
+    CHECK(eventsOf(loaded->tracks[0]) == std::vector<MidiEvent>{{MidiEvent::Type::ControlChange, 0, 11, 50, true},
+                                                                {MidiEvent::Type::ControlChange, 1920, 11, 50, true},
+                                                                {MidiEvent::Type::ControlChange, 1920, 11, 100, true}});
 
     MidiSequence reloaded;
     reloaded.replaceContents(*loaded);
     const auto again = MidiFileTest::saveAndLoad(reloaded);
     REQUIRE(again);
-    CHECK(again->tracks[0].getEvents() == loaded->tracks[0].getEvents());
+    CHECK(eventsOf(again->tracks[0]) == eventsOf(loaded->tracks[0]));
 }

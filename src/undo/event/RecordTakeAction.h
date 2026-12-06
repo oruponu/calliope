@@ -4,6 +4,7 @@
 #include "engine/recording/Take.h"
 #include "model/MidiSequence.h"
 #include "model/controller/ControllerPointConversion.h"
+#include "model/track/OnlyClip.h"
 #include <algorithm>
 #include <juce_data_structures/juce_data_structures.h>
 #include <map>
@@ -32,17 +33,20 @@ public:
             if (trackIndex < 0)
                 continue;
 
-            const auto& track = sequence->getTrack(trackIndex);
-            Placement placement{id, track.getNumNotes(), static_cast<int>(recorded.notes.size()), track.getEvents()};
+            const auto& clip = onlyClip(sequence->getTrack(trackIndex));
+            const auto& content = clip.getContent();
+            Placement placement{id, clip.getId(), static_cast<int>(content.notes.size()),
+                                static_cast<int>(recorded.notes.size()), content.events};
             for (const auto& note : recorded.notes)
-                sequence->addNote(trackIndex, note);
+                sequence->addNote(placement.clip, clip.toContentNote(note));
             if (!recorded.events.empty())
             {
                 // Back to steps first, so a hold point after a recorded value holds that value instead.
                 auto merged = convertHoldsToSteps(placement.eventsBefore);
-                merged.insert(merged.end(), recorded.events.begin(), recorded.events.end());
+                for (const auto& event : recorded.events)
+                    merged.push_back(clip.toContentEvent(event));
                 std::ranges::stable_sort(merged, {}, &MidiEvent::tick);
-                sequence->setEvents(trackIndex, convertStepsToPoints(merged));
+                sequence->setEvents(placement.clip, convertStepsToPoints(merged));
             }
             placements.push_back(std::move(placement));
         }
@@ -54,13 +58,12 @@ public:
         MidiSequence::ChangeBatch batch(*sequence);
         for (const auto& placement : placements | std::views::reverse)
         {
-            const int trackIndex = sequence->indexOf(placement.track);
-            if (trackIndex < 0)
+            if (!sequence->locate(placement.clip).has_value())
                 continue;
             if (!take.at(placement.track).events.empty())
-                sequence->setEvents(trackIndex, placement.eventsBefore);
+                sequence->setEvents(placement.clip, placement.eventsBefore);
             for (int i = placement.numNotes - 1; i >= 0; --i)
-                sequence->removeNote(trackIndex, placement.firstNoteIndex + i);
+                sequence->removeNote(placement.clip, placement.firstNoteIndex + i);
         }
         return true;
     }
@@ -82,7 +85,7 @@ public:
             const int trackIndex = sequence->indexOf(placement.track);
             const auto& ids = take.at(placement.track).noteIds;
             for (int i = 0; i < static_cast<int>(ids.size()); ++i)
-                committed[ids[static_cast<size_t>(i)]] = {trackIndex, placement.firstNoteIndex + i};
+                committed[ids[static_cast<size_t>(i)]] = {trackIndex, placement.clip, placement.firstNoteIndex + i};
         }
         return committed;
     }
@@ -91,8 +94,10 @@ private:
     struct Placement
     {
         TrackId track{};
+        ClipId clip{};
         int firstNoteIndex = 0;
         int numNotes = 0;
+        // In content ticks.
         std::vector<MidiEvent> eventsBefore;
     };
 

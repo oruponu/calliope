@@ -1,4 +1,5 @@
 #include "model/SequenceContentsRules.h"
+#include "model/clip/MidiClip.h"
 #include "support/BarBeatTickTestHelpers.h"
 #include "support/MetaEventStringMaker.h"
 #include "support/SysExEventStringMaker.h"
@@ -6,36 +7,40 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 #include <limits>
+#include <utility>
 #include <vector>
 
 namespace
 {
 constexpr int intMax = std::numeric_limits<int>::max();
 
-SequenceContents validContents()
+const MidiNote validNote{60, 100, 0, 480};
+const MidiEvent validEvent{MidiEvent::Type::ControlChange, 0, 7, 100};
+
+SequenceContents contentsWith(std::vector<MidiNote> notes, std::vector<MidiEvent> events)
 {
     SequenceContents contents;
     MidiTrack track;
-    track.addNote({60, 100, 0, 480});
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 7, 100});
+    track.addClip(MidiClip{0, 0, 0, {std::move(notes), std::move(events)}});
     contents.tracks.push_back(track);
     contents.keySignatureChanges = {{0, 0, false}};
     contents.chordChanges = {{0, 1, 0, ChordChange::none, ChordChange::none}};
     return contents;
 }
 
+SequenceContents validContents()
+{
+    return contentsWith({validNote}, {validEvent});
+}
+
 SequenceContents withNote(const MidiNote& note)
 {
-    auto contents = validContents();
-    contents.tracks[0].addNote(note);
-    return contents;
+    return contentsWith({validNote, note}, {validEvent});
 }
 
 SequenceContents withEvent(const MidiEvent& event)
 {
-    auto contents = validContents();
-    contents.tracks[0].addEvent(event);
-    return contents;
+    return contentsWith({validNote}, {validEvent, event});
 }
 
 SequenceContents withSysEx(const SysExEvent& sysEx)

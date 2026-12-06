@@ -27,7 +27,10 @@ struct EventListItem
     Kind kind = Note;
     int tick = 0;
     int trackIndex = 0;
-    // The note or event index on the track, or the recorded note id for a recorded note.
+    // The clip a sequence note or channel event is in; empty for other rows.
+    ClipId clip{};
+    // The note or channel event index in its clip, the meta or SysEx event index on the track, or the recorded note
+    // id for a recorded note.
     int sourceIndex = 0;
     int noteNumber = 0;
     int duration = 0;

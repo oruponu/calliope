@@ -1,8 +1,12 @@
 #include "engine/playback/PlaybackListener.h"
 #include "engine/playback/PlaybackProcessor.h"
 #include "engine/playback/PlaybackSnapshot.h"
+#include "model/clip/MidiClip.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
+
+using TrackContentTest::clipOf;
 
 namespace
 {
@@ -59,7 +63,7 @@ TEST_CASE("note-on fires when range covers startTick", "[engine][processor]")
 {
     MidiSequence seq;
     seq.addTrack();
-    seq.addNote(seq.getNumTracks() - 1, {60, 100, 100, 200});
+    seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 100, 200});
     const auto snap = PlaybackSnapshot::build(seq);
 
     PlaybackProcessor proc;
@@ -76,7 +80,7 @@ TEST_CASE("note-off fires when range passes endTick", "[engine][processor]")
 {
     MidiSequence seq;
     seq.addTrack();
-    seq.addNote(seq.getNumTracks() - 1, {60, 100, 100, 200});
+    seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 100, 200});
     const auto snap = PlaybackSnapshot::build(seq);
 
     PlaybackProcessor proc;
@@ -93,7 +97,7 @@ TEST_CASE("short note that starts and ends within one range is completed in that
 {
     MidiSequence seq;
     seq.addTrack();
-    seq.addNote(seq.getNumTracks() - 1, {60, 100, 100, 20});
+    seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 100, 20});
     const auto snap = PlaybackSnapshot::build(seq);
 
     PlaybackProcessor proc;
@@ -111,7 +115,7 @@ TEST_CASE("note-off fires when endTick == toTick", "[engine][processor]")
 {
     MidiSequence seq;
     seq.addTrack();
-    seq.addNote(seq.getNumTracks() - 1, {60, 100, 0, 100});
+    seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 0, 100});
     const auto snap = PlaybackSnapshot::build(seq);
 
     PlaybackProcessor proc;
@@ -129,8 +133,7 @@ TEST_CASE("within a range, note-off precedes note-on at the same tick", "[engine
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 0, 100});
-    t.addNote({62, 100, 100, 100});
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 100}, {62, 100, 100, 100}}, {}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -152,8 +155,7 @@ TEST_CASE("midi events fire before note-ons within range", "[engine][processor]"
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 50, 100});
-    t.addEvent(controlChange(20));
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 50, 100}}, {controlChange(20)}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -171,8 +173,7 @@ TEST_CASE("expired note-off precedes a midi event in the same range", "[engine][
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 0, 100});
-    t.addEvent(controlChange(150));
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 100}}, {controlChange(150)}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -194,8 +195,7 @@ TEST_CASE("midi event is sent before a later note-off in the same range", "[engi
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 0, 100});
-    t.addEvent(controlChange(80));
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 100}}, {controlChange(80)}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -216,8 +216,7 @@ TEST_CASE("note-on is sent before a later midi event in the same range", "[engin
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 50, 1000});
-    t.addEvent(controlChange(80));
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 50, 1000}}, {controlChange(80)}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -236,8 +235,7 @@ TEST_CASE("midi event between a short note's on and off is sent between them", "
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 10, 20});
-    t.addEvent(controlChange(20));
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 10, 20}}, {controlChange(20)}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -256,8 +254,7 @@ TEST_CASE("note-off is sent before a note-on that starts earlier in a later rang
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 0, 30});
-    t.addNote({62, 100, 40, 100});
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 30}, {62, 100, 40, 100}}, {}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -279,8 +276,7 @@ TEST_CASE("note-on is sent before a later note-off of an already sounding note",
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 0, 80});
-    t.addNote({62, 100, 40, 100});
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 80}, {62, 100, 40, 100}}, {}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -302,9 +298,7 @@ TEST_CASE("at the same tick, note-off precedes midi event which precedes note-on
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 0, 50});
-    t.addNote({62, 100, 50, 100});
-    t.addEvent(controlChange(50));
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 50}, {62, 100, 50, 100}}, {controlChange(50)}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -326,9 +320,7 @@ TEST_CASE("at the same tick, note-off precedes sysex which precedes midi event a
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 0, 480});
-    track.addNote({62, 100, 480, 100});
-    track.addEvent(controlChange(480));
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}, {62, 100, 480, 100}}, {controlChange(480)}}});
     track.addSysEx({480, {0x01}});
     seq.addTrack(track);
     const auto snap = PlaybackSnapshot::build(seq);
@@ -351,7 +343,7 @@ TEST_CASE("at the same tick, every track's sysex precedes every track's midi eve
 {
     MidiSequence seq;
     MidiTrack t0;
-    t0.addEvent(controlChange(0));
+    t0.addClip(MidiClip{0, 0, 0, {{}, {controlChange(0)}}});
     t0.addSysEx({0, {0x01}});
     seq.addTrack(t0);
     MidiTrack t1;
@@ -417,9 +409,9 @@ TEST_CASE("releaseActiveNotesForTrack offs that track's active notes and removes
 {
     MidiSequence seq;
     seq.addTrack();
-    seq.addNote(seq.getNumTracks() - 1, {60, 100, 0, 1000});
+    seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 0, 1000});
     seq.addTrack();
-    seq.addNote(seq.getNumTracks() - 1, {72, 100, 0, 1000});
+    seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {72, 100, 0, 1000});
     const auto snap = PlaybackSnapshot::build(seq);
 
     PlaybackProcessor proc;
@@ -452,9 +444,9 @@ TEST_CASE("releaseActiveNotesOnPlugin offs the active notes sent to that plugin 
     seq.setTrackOutputDestination(1, MidiTrack::OutputDestination::Plugin);
     seq.setTrackRouteTarget(1, seq.getTrack(0).getId());
     seq.setTrackRouteTarget(2, seq.getTrack(0).getId());
-    seq.addNote(0, {60, 100, 0, 1000});
-    seq.addNote(1, {64, 100, 0, 1000});
-    seq.addNote(2, {67, 100, 0, 1000});
+    seq.addNote(clipOf(seq, 0), {60, 100, 0, 1000});
+    seq.addNote(clipOf(seq, 1), {64, 100, 0, 1000});
+    seq.addNote(clipOf(seq, 2), {67, 100, 0, 1000});
     const auto snap = PlaybackSnapshot::build(seq);
 
     PlaybackProcessor proc;
@@ -480,7 +472,7 @@ TEST_CASE("after snapshot swap, already-started note is not retriggered", "[engi
 {
     MidiSequence seq;
     seq.addTrack();
-    seq.addNote(seq.getNumTracks() - 1, {60, 100, 0, 1000});
+    seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 0, 1000});
     const auto snapA = PlaybackSnapshot::build(seq);
 
     PlaybackProcessor proc;
@@ -502,7 +494,7 @@ TEST_CASE("deleted note still gets note-off via stored ctx", "[engine][processor
     MidiSequence seq;
     MidiTrack t;
     t.setChannel(5);
-    t.addNote({60, 100, 0, 200});
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 200}}, {}}});
     seq.addTrack(t);
     const auto snapA = PlaybackSnapshot::build(seq);
 
@@ -511,7 +503,7 @@ TEST_CASE("deleted note still gets note-off via stored ctx", "[engine][processor
     proc.resetCursors(snapA, 0);
     proc.process(snapA, 0, 100, sink);
 
-    seq.removeNote(0, 0);
+    seq.removeNote(clipOf(seq, 0), 0);
     const auto snapB = PlaybackSnapshot::build(seq);
     sink.log.clear();
     proc.resetCursors(snapB, 100);
@@ -526,8 +518,7 @@ TEST_CASE("seek forward repositions cursor", "[engine][processor]")
 {
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 100, 100});
-    t.addNote({62, 100, 1000, 200});
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 100, 100}, {62, 100, 1000, 200}}, {}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -547,8 +538,7 @@ TEST_CASE("loop boundary cuts sounding notes and restarts from loopStart", "[eng
     const int loopEnd = 480;
     MidiSequence seq;
     MidiTrack t;
-    t.addNote({60, 100, 240, 480});
-    t.addNote({62, 100, 0, 100});
+    t.addClip(MidiClip{0, 0, 0, {{{60, 100, 240, 480}, {62, 100, 0, 100}}, {}}});
     seq.addTrack(t);
     const auto snap = PlaybackSnapshot::build(seq);
 

@@ -153,6 +153,8 @@ private:
     EditableNotes editableNotes() const;
     MidiNote noteAt(const NoteRef& ref) const;
     LayeredNoteEdits noteEdits();
+    // The notes are in song ticks; the added notes become the selection.
+    void addNotesToActiveTrack(const std::vector<MidiNote>& notes, const juce::String& transactionName);
     MidiNote displayedNote(const NoteRef& ref) const;
     MidiNote displayedNote(const NoteRef& ref, MidiNote note) const;
     void drawMoveGhosts(juce::Graphics& g);

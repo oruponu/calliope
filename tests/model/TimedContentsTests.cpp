@@ -1,10 +1,14 @@
 #include "model/MidiSequence.h"
 #include "model/TimedContents.h"
+#include "model/clip/MidiClip.h"
 #include "support/MidiEventTestHelpers.h"
 #include "support/MidiNoteTestHelpers.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 #include <vector>
+
+using TrackContentTest::notesOf;
 
 namespace
 {
@@ -29,13 +33,12 @@ SequenceContents makeContents()
     contents.metaEvents = {{0, 0x03, {'A'}}};
 
     MidiTrack first;
-    first.addNote({60, 100, 0, 480});
-    first.addNote({62, 100, 480, 480});
-    first.addEvent({MidiEvent::Type::ControlChange, 240, 7, 90, false});
+    first.addClip(MidiClip{
+        0, 0, 0, {{{60, 100, 0, 480}, {62, 100, 480, 480}}, {{MidiEvent::Type::ControlChange, 240, 7, 90, false}}}});
     first.addSysEx({100, {0x7E, 0x7F}});
     first.addMetaEvent({50, 0x06, {'m'}});
     MidiTrack second;
-    second.addNote({72, 80, 960, 240});
+    second.addClip(MidiClip{0, 0, 0, {{{72, 80, 960, 240}}, {}}});
     contents.tracks.push_back(first);
     contents.tracks.push_back(second);
     return contents;
@@ -88,7 +91,7 @@ TEST_CASE("setting timed contents keeps track identity and settings", "[timed-co
     CHECK(seq.getTrack(0).isMuted());
     CHECK(seq.getTrack(0).getOutputDestination() == MidiTrack::OutputDestination::None);
     CHECK(seq.getTrack(0).getRouteTarget() == other);
-    CHECK(seq.getTrack(0).getNumNotes() == 0);
+    CHECK(notesOf(seq.getTrack(0)).empty());
 }
 
 TEST_CASE("setting timed contents skips tracks that are gone", "[timed-contents]")
@@ -105,9 +108,9 @@ TEST_CASE("setting timed contents skips tracks that are gone", "[timed-contents]
     seq.setTimedContents(contents);
 
     CHECK(seq.getNumTracks() == 2);
-    REQUIRE(seq.getTrack(1).getNumNotes() == 1);
-    CHECK(seq.getTrack(1).getNote(0).noteNumber == 40);
-    CHECK(seq.getTrack(0).getNumNotes() == 2);
+    REQUIRE(notesOf(seq.getTrack(1)).size() == 1);
+    CHECK(notesOf(seq.getTrack(1))[0].noteNumber == 40);
+    CHECK(notesOf(seq.getTrack(0)).size() == 2);
 }
 
 TEST_CASE("setting timed contents sends one batch of notifications", "[timed-contents]")

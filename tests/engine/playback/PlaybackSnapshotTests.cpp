@@ -1,9 +1,13 @@
 #include "engine/chase/Chase.h"
 #include "engine/playback/PlaybackSnapshot.h"
+#include "model/clip/MidiClip.h"
 #include "support/MidiEventTestHelpers.h"
 #include "support/TimeSignatureTestHelpers.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+using TrackContentTest::clipOf;
 
 using Catch::Matchers::WithinAbs;
 
@@ -12,8 +16,7 @@ TEST_CASE("notes are sorted by startTick and carry resolved ctx", "[engine][snap
     MidiSequence seq;
     MidiTrack t0;
     t0.setChannel(3);
-    t0.addNote({60, 100, 480, 480});
-    t0.addNote({62, 100, 0, 240});
+    t0.addClip(MidiClip{0, 0, 0, {{{60, 100, 480, 480}, {62, 100, 0, 240}}, {}}});
     seq.addTrack(t0);
 
     const auto snap = PlaybackSnapshot::build(seq);
@@ -28,11 +31,11 @@ TEST_CASE("muted track is excluded", "[engine][snapshot]")
 {
     MidiSequence seq;
     MidiTrack t0;
-    t0.addNote({60, 100, 0, 480});
+    t0.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(t0);
     MidiTrack t1;
     t1.setMuted(true);
-    t1.addNote({64, 100, 0, 480});
+    t1.addClip(MidiClip{0, 0, 0, {{{64, 100, 0, 480}}, {}}});
     seq.addTrack(t1);
 
     const auto snap = PlaybackSnapshot::build(seq);
@@ -77,11 +80,11 @@ TEST_CASE("solo excludes non-solo tracks", "[engine][snapshot]")
 {
     MidiSequence seq;
     MidiTrack t0;
-    t0.addNote({60, 100, 0, 480});
+    t0.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(t0);
     MidiTrack t1;
     t1.setSolo(true);
-    t1.addNote({64, 100, 0, 480});
+    t1.addClip(MidiClip{0, 0, 0, {{{64, 100, 0, 480}}, {}}});
     seq.addTrack(t1);
 
     const auto snap = PlaybackSnapshot::build(seq);
@@ -93,16 +96,16 @@ TEST_CASE("mute wins over solo on the same track", "[engine][snapshot]")
 {
     MidiSequence seq;
     MidiTrack t0;
-    t0.addNote({60, 100, 0, 480});
+    t0.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(t0);
     MidiTrack t1;
     t1.setMuted(true);
     t1.setSolo(true);
-    t1.addNote({64, 100, 0, 480});
+    t1.addClip(MidiClip{0, 0, 0, {{{64, 100, 0, 480}}, {}}});
     seq.addTrack(t1);
     MidiTrack t2;
     t2.setSolo(true);
-    t2.addNote({67, 100, 0, 480});
+    t2.addClip(MidiClip{0, 0, 0, {{{67, 100, 0, 480}}, {}}});
     seq.addTrack(t2);
 
     const auto snap = PlaybackSnapshot::build(seq);
@@ -139,7 +142,7 @@ TEST_CASE("contexts list every audible track including ones without events", "[e
     MidiSequence seq;
     MidiTrack t0;
     t0.setChannel(3);
-    t0.addNote({60, 100, 0, 480});
+    t0.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(t0);
     seq.addTrack(MidiTrack{});
     MidiTrack t2;
@@ -157,7 +160,7 @@ TEST_CASE("routeTarget carries the id of an existing target track", "[engine][sn
     seq.addTrack();
     seq.addTrack();
     seq.setTrackRouteTarget(0, seq.getTrack(1).getId());
-    seq.addNote(0, {60, 100, 0, 480});
+    seq.addNote(clipOf(seq, 0), {60, 100, 0, 480});
 
     const auto snap = PlaybackSnapshot::build(seq);
     REQUIRE(snap.notes.size() == 1);
@@ -171,7 +174,7 @@ TEST_CASE("routeTarget falls back to own track when the target was removed", "[e
     seq.addTrack();
     seq.setTrackRouteTarget(0, seq.getTrack(1).getId());
     seq.removeTrack(1);
-    seq.addNote(0, {60, 100, 0, 480});
+    seq.addNote(clipOf(seq, 0), {60, 100, 0, 480});
 
     const auto snap = PlaybackSnapshot::build(seq);
     REQUIRE(snap.notes.size() == 1);
@@ -300,7 +303,7 @@ TEST_CASE("recorded notes and events are played on their track", "[engine][snaps
     MidiSequence seq;
     MidiTrack t0;
     t0.setChannel(3);
-    t0.addNote({60, 100, 0, 480});
+    t0.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}}, {}}});
     seq.addTrack(t0);
     const Take take{
         {seq.getTrack(0).getId(),
@@ -338,8 +341,12 @@ TEST_CASE("ramps on a track are filled in the snapshot", "[engine][snapshot][ram
 {
     MidiSequence seq;
     MidiTrack t0;
-    t0.addEvent({.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 1, .data2 = 0});
-    t0.addEvent({.type = MidiEvent::Type::ControlChange, .tick = 4, .data1 = 1, .data2 = 4, .ramp = true});
+    t0.addClip(MidiClip{0,
+                        0,
+                        0,
+                        {{},
+                         {{.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 1, .data2 = 0},
+                          {.type = MidiEvent::Type::ControlChange, .tick = 4, .data1 = 1, .data2 = 4, .ramp = true}}}});
     seq.addTrack(t0);
 
     const auto snap = PlaybackSnapshot::build(seq);
@@ -353,7 +360,8 @@ TEST_CASE("events of the recording take do not start a ramp", "[engine][snapshot
 {
     MidiSequence seq;
     MidiTrack t0;
-    t0.addEvent({.type = MidiEvent::Type::ControlChange, .tick = 4, .data1 = 1, .data2 = 4, .ramp = true});
+    t0.addClip(MidiClip{
+        0, 0, 0, {{}, {{.type = MidiEvent::Type::ControlChange, .tick = 4, .data1 = 1, .data2 = 4, .ramp = true}}}});
     seq.addTrack(t0);
     const Take take{
         {seq.getTrack(0).getId(), {{}, {{.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 1, .data2 = 0}}}}};
@@ -368,8 +376,13 @@ TEST_CASE("a start inside a ramp sends the value just before the start", "[engin
 {
     MidiSequence seq;
     MidiTrack t0;
-    t0.addEvent({.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 1, .data2 = 0});
-    t0.addEvent({.type = MidiEvent::Type::ControlChange, .tick = 100, .data1 = 1, .data2 = 100, .ramp = true});
+    t0.addClip(
+        MidiClip{0,
+                 0,
+                 0,
+                 {{},
+                  {{.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 1, .data2 = 0},
+                   {.type = MidiEvent::Type::ControlChange, .tick = 100, .data1 = 1, .data2 = 100, .ramp = true}}}});
     seq.addTrack(t0);
 
     const auto chased = chaseEvents(PlaybackSnapshot::build(seq), 50);
@@ -381,8 +394,13 @@ TEST_CASE("a start on a ramp point leaves the point to playback", "[engine][snap
 {
     MidiSequence seq;
     MidiTrack t0;
-    t0.addEvent({.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 1, .data2 = 0});
-    t0.addEvent({.type = MidiEvent::Type::ControlChange, .tick = 100, .data1 = 1, .data2 = 100, .ramp = true});
+    t0.addClip(
+        MidiClip{0,
+                 0,
+                 0,
+                 {{},
+                  {{.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 1, .data2 = 0},
+                   {.type = MidiEvent::Type::ControlChange, .tick = 100, .data1 = 1, .data2 = 100, .ramp = true}}}});
     seq.addTrack(t0);
 
     const auto chased = chaseEvents(PlaybackSnapshot::build(seq), 100);

@@ -1,10 +1,13 @@
 #include "engine/render/MixdownRenderer.h"
+#include "support/TrackContentTestHelpers.h"
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
+using TrackContentTest::clipOf;
 
 namespace
 {
@@ -134,7 +137,7 @@ std::pair<PlaybackSnapshot, TrackId> makeSingleNoteSnapshot(int startTick, int l
     MidiSequence seq;
     seq.addTrack();
     seq.setTrackOutputDestination(0, MidiTrack::OutputDestination::Plugin);
-    seq.addNote(0, {60, 100, startTick, length});
+    seq.addNote(clipOf(seq, 0), {60, 100, startTick, length});
     const TrackId target = seq.getTrack(0).getId();
     return {PlaybackSnapshot::build(seq), target};
 }
@@ -182,7 +185,7 @@ TEST_CASE("the outputs of sources are summed", "[mixdown]")
     for (int track = 0; track < 2; ++track)
     {
         seq.setTrackOutputDestination(track, MidiTrack::OutputDestination::Plugin);
-        seq.addNote(track, {60, 100, 0, 480});
+        seq.addNote(clipOf(seq, track), {60, 100, 0, 480});
     }
     const auto rendered = PlaybackSnapshot::build(seq);
     const TrackId firstTarget = seq.getTrack(0).getId();
@@ -221,7 +224,7 @@ TEST_CASE("sources with different latencies are aligned to the timeline", "[mixd
     for (int track = 0; track < 2; ++track)
     {
         seq.setTrackOutputDestination(track, MidiTrack::OutputDestination::Plugin);
-        seq.addNote(track, {60, 100, 480, 480});
+        seq.addNote(clipOf(seq, track), {60, 100, 480, 480});
     }
     const auto rendered = PlaybackSnapshot::build(seq);
     const TrackId firstTarget = seq.getTrack(0).getId();

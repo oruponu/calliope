@@ -3,6 +3,8 @@
 #include "io/project/XmlFieldReader.h"
 #include "io/project/XmlNumberText.h"
 #include "model/SequenceContentsRules.h"
+#include "model/clip/ClipContent.h"
+#include "model/clip/MidiClip.h"
 #include "model/controller/ControllerPointConversion.h"
 #include "model/notation/SysExHex.h"
 #include <cstdint>
@@ -136,19 +138,22 @@ MidiTrack readTrack(const juce::XmlElement& element, XmlFieldReader& fields)
     if (const auto* plugin = element.getChildByName(names::pluginTag))
         track.setPluginAssignment(readPlugin(*plugin, fields));
 
+    ClipContent content;
     if (const auto* notes = requireChild(element, names::notesTag, fields))
         for (const auto* note : notes->getChildWithTagNameIterator(names::noteTag))
-            track.addNote({fields.integer(*note, names::keyAttr), fields.integer(*note, names::velocityAttr),
-                           fields.integer(*note, names::tickAttr), fields.integer(*note, names::durationAttr)});
+            content.notes.push_back({fields.integer(*note, names::keyAttr), fields.integer(*note, names::velocityAttr),
+                                     fields.integer(*note, names::tickAttr),
+                                     fields.integer(*note, names::durationAttr)});
 
     if (const auto* events = requireChild(element, names::eventsTag, fields))
         for (const auto* event : events->getChildWithTagNameIterator(names::eventTag))
-            track.addEvent({fields.choice(*event, names::typeAttr, names::eventTypes),
-                            fields.integer(*event, names::tickAttr), fields.integer(*event, names::data1Attr),
-                            fields.integer(*event, names::data2Attr),
-                            event->hasAttribute(names::rampAttr) && fields.flag(*event, names::rampAttr)});
+            content.events.push_back({fields.choice(*event, names::typeAttr, names::eventTypes),
+                                      fields.integer(*event, names::tickAttr), fields.integer(*event, names::data1Attr),
+                                      fields.integer(*event, names::data2Attr),
+                                      event->hasAttribute(names::rampAttr) && fields.flag(*event, names::rampAttr)});
     // Files saved before ramps hold steps; converted files come back unchanged.
-    track.setEvents(convertStepsToPoints(track.getEvents()));
+    content.events = convertStepsToPoints(content.events);
+    track.addClip(MidiClip{0, 0, 0, std::move(content)});
 
     if (const auto* sysExEvents = element.getChildByName(names::sysExEventsTag))
         for (const auto* sysEx : sysExEvents->getChildWithTagNameIterator(names::sysExTag))

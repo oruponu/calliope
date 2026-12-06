@@ -1,5 +1,6 @@
 #include "model/track/MidiTrack.h"
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 MidiTrack::MidiTrack(TrackId provisionalId) : id(provisionalId) {}
@@ -9,89 +10,20 @@ TrackId MidiTrack::getId() const
     return id;
 }
 
-void MidiTrack::addNote(const MidiNote& note)
+const std::vector<MidiClip>& MidiTrack::getClips() const
 {
-    notes.push_back(note);
+    return clips;
 }
 
-void MidiTrack::insertNote(int index, const MidiNote& note)
+void MidiTrack::addClip(MidiClip clip)
 {
-    notes.insert(notes.begin() + index, note);
+    clips.push_back(std::move(clip));
 }
 
-void MidiTrack::removeNote(int index)
+int MidiTrack::indexOfClip(ClipId clipId) const
 {
-    notes.erase(notes.begin() + index);
-}
-
-void MidiTrack::clear()
-{
-    notes.clear();
-    events.clear();
-    sysExEvents.clear();
-    metaEvents.clear();
-}
-
-void MidiTrack::sortByStartTime()
-{
-    std::sort(notes.begin(), notes.end(),
-              [](const MidiNote& a, const MidiNote& b) { return a.startTick < b.startTick; });
-    std::sort(events.begin(), events.end(), [](const MidiEvent& a, const MidiEvent& b) { return a.tick < b.tick; });
-}
-
-const std::vector<MidiNote>& MidiTrack::getNotes() const
-{
-    return notes;
-}
-
-MidiNote& MidiTrack::getNote(int index)
-{
-    return notes[index];
-}
-
-const MidiNote& MidiTrack::getNote(int index) const
-{
-    return notes[index];
-}
-
-int MidiTrack::getNumNotes() const
-{
-    return static_cast<int>(notes.size());
-}
-
-void MidiTrack::addEvent(const MidiEvent& event)
-{
-    events.push_back(event);
-}
-
-void MidiTrack::insertEvent(int index, const MidiEvent& event)
-{
-    events.insert(events.begin() + index, event);
-}
-
-void MidiTrack::removeEvent(int index)
-{
-    events.erase(events.begin() + index);
-}
-
-void MidiTrack::setEvents(std::vector<MidiEvent> newEvents)
-{
-    events = std::move(newEvents);
-}
-
-const std::vector<MidiEvent>& MidiTrack::getEvents() const
-{
-    return events;
-}
-
-const MidiEvent& MidiTrack::getEvent(int index) const
-{
-    return events[index];
-}
-
-int MidiTrack::getNumEvents() const
-{
-    return static_cast<int>(events.size());
+    const auto it = std::ranges::find(clips, clipId, &MidiClip::getId);
+    return it == clips.end() ? -1 : static_cast<int>(std::distance(clips.begin(), it));
 }
 
 void MidiTrack::addSysEx(const SysExEvent& sysEx)

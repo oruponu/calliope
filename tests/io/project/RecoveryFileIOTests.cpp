@@ -1,16 +1,20 @@
 #include "io/project/ProjectXmlNames.h"
 #include "io/project/RecoveryFileIO.h"
 #include "support/MidiNoteTestHelpers.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <juce_core/juce_core.h>
 #include <vector>
+
+using TrackContentTest::clipOf;
+using TrackContentTest::notesOf;
 
 TEST_CASE("a recovery file brings back the song and its original file", "[io][recovery]")
 {
     MidiSequence seq;
     seq.addTrack();
     seq.setTrackName(0, "Piano");
-    seq.addNote(0, {60, 100, 0, 480});
+    seq.addNote(clipOf(seq, 0), {60, 100, 0, 480});
     const auto original = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("MySong.calliope");
     juce::TemporaryFile temp(".calliope");
 
@@ -21,7 +25,7 @@ TEST_CASE("a recovery file brings back the song and its original file", "[io][re
     CHECK(recovered->originalFile == original);
     REQUIRE(recovered->contents.tracks.size() == 1);
     CHECK(recovered->contents.tracks[0].getName() == "Piano");
-    CHECK(recovered->contents.tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(recovered->contents.tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}});
 }
 
 TEST_CASE("a recovery file of an untitled song brings back no original file", "[io][recovery]")

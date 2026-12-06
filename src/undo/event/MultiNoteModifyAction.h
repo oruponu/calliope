@@ -16,7 +16,7 @@ public:
     {
         MidiSequence::ChangeBatch batch(*sequence);
         for (const auto& m : mods)
-            sequence->setNote(m.trackIndex, m.noteIndex, m.after);
+            sequence->setNote(m.clip, m.noteIndex, m.after);
         return true;
     }
 
@@ -24,7 +24,7 @@ public:
     {
         MidiSequence::ChangeBatch batch(*sequence);
         for (const auto& m : mods)
-            sequence->setNote(m.trackIndex, m.noteIndex, m.before);
+            sequence->setNote(m.clip, m.noteIndex, m.before);
         return true;
     }
 

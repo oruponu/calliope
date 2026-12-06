@@ -1,4 +1,6 @@
 #include "engine/recording/HeldTakeNote.h"
+#include "model/clip/MidiClip.h"
+#include "model/track/OnlyClip.h"
 #include "support/NoteRefStringMaker.h"
 #include "ui/eventlist/EventListItems.h"
 #include <catch2/catch_test_macros.hpp>
@@ -21,11 +23,13 @@ public:
 MidiTrack trackWith(std::vector<MidiNote> notes, std::vector<MidiEvent> events = {})
 {
     MidiTrack track;
-    for (const auto& note : notes)
-        track.addNote(note);
-    for (const auto& event : events)
-        track.addEvent(event);
+    track.addClip(MidiClip{0, 0, 0, {notes, events}});
     return track;
+}
+
+NoteRef sequenceNote(const MidiSequence& seq, int trackIndex, int noteIndex)
+{
+    return {trackIndex, onlyClip(seq.getTrack(trackIndex)).getId(), noteIndex};
 }
 
 MidiEvent cc(int tick, int number, int value)
@@ -249,7 +253,7 @@ TEST_CASE("recorded notes and events carry the recording mark", "[ui][event-list
     CHECK(items[1].isRecording);
     CHECK(items[1].sourceIndex == -1);
     CHECK(items[2].isRecording);
-    CHECK(EventListItems::noteRefOf(items[2]) == NoteRef{0, 7, NoteLayer::Recording});
+    CHECK(EventListItems::noteRefOf(items[2]) == NoteRef{0, ClipId{}, 7, NoteLayer::Recording});
 }
 
 TEST_CASE("held notes are not listed", "[ui][event-list]")
@@ -266,8 +270,8 @@ TEST_CASE("a sequence note row refers to its index on the track", "[ui][event-li
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 480, 480}, {62, 100, 0, 480}}));
     const auto items = EventListItems::build(seq, {0}, nullptr);
-    CHECK(EventListItems::noteRefOf(items[0]) == NoteRef{0, 1});
-    CHECK(EventListItems::noteRefOf(items[1]) == NoteRef{0, 0});
+    CHECK(EventListItems::noteRefOf(items[0]) == sequenceNote(seq, 0, 1));
+    CHECK(EventListItems::noteRefOf(items[1]) == sequenceNote(seq, 0, 0));
 }
 
 TEST_CASE("the playhead row is the first row at its tick", "[ui][event-list]")
@@ -377,7 +381,7 @@ TEST_CASE("a moved note is listed where the drag shows it", "[ui][event-list]")
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 0, 480}, {62, 100, 480, 480}, {64, 100, 960, 480}}));
     NoteDragPreview preview{.dragging = true};
-    preview.changedNotes[{0, 0}] = {67, 100, 1200, 480};
+    preview.changedNotes[sequenceNote(seq, 0, 0)] = {67, 100, 1200, 480};
     const auto items = EventListItems::build(seq, {0}, nullptr, preview);
     CHECK(ticksOf(items) == std::vector{480, 960, 1200});
     CHECK(sourcesOf(items) == std::vector{1, 2, 0});
@@ -389,7 +393,7 @@ TEST_CASE("a resized note shows the drag's start and length", "[ui][event-list]"
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 0, 480}}));
     NoteDragPreview preview{.dragging = true};
-    preview.changedNotes[{0, 0}] = {60, 100, 240, 240};
+    preview.changedNotes[sequenceNote(seq, 0, 0)] = {60, 100, 240, 240};
     const auto items = EventListItems::build(seq, {0}, nullptr, preview);
     REQUIRE(items.size() == 1);
     CHECK(items[0].tick == 240);
@@ -401,7 +405,7 @@ TEST_CASE("a velocity drag changes only the value", "[ui][event-list]")
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 0, 480}}));
     NoteDragPreview preview{.dragging = true};
-    preview.changedNotes[{0, 0}] = {60, 30, 0, 480};
+    preview.changedNotes[sequenceNote(seq, 0, 0)] = {60, 30, 0, 480};
     const auto items = EventListItems::build(seq, {0}, nullptr, preview);
     REQUIRE(items.size() == 1);
     CHECK(items[0].velocity == 30);
@@ -416,7 +420,7 @@ TEST_CASE("a recorded note takes the drag's values", "[ui][event-list]")
     FakeLayer layer;
     layer.take[id] = {{{62, 80, 240, 120}}, {}, {7}};
     NoteDragPreview preview{.dragging = true};
-    preview.changedNotes[{0, 7, NoteLayer::Recording}] = {62, 80, 720, 120};
+    preview.changedNotes[{0, ClipId{}, 7, NoteLayer::Recording}] = {62, 80, 720, 120};
     const auto items = EventListItems::build(seq, {0}, &layer, preview);
     CHECK(ticksOf(items) == std::vector{480, 720});
     CHECK(items[1].isRecording);
@@ -465,8 +469,8 @@ TEST_CASE("the focus row is the grabbed note's row after the move", "[ui][event-
 {
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 0, 480}, {62, 100, 480, 480}}));
-    NoteDragPreview preview{.dragging = true, .focus = {0, 0}};
-    preview.changedNotes[{0, 0}] = {60, 100, 960, 480};
+    NoteDragPreview preview{.dragging = true, .focus = sequenceNote(seq, 0, 0)};
+    preview.changedNotes[sequenceNote(seq, 0, 0)] = {60, 100, 960, 480};
     const auto items = EventListItems::build(seq, {0}, nullptr, preview);
     CHECK(EventListItems::focusRow(items, preview) == 1);
 }
@@ -487,7 +491,8 @@ TEST_CASE("there is no focus row without a focus note or one that is listed", "[
     seq.addTrack(trackWith({{60, 100, 0, 480}}));
     const auto items = EventListItems::build(seq, {0}, nullptr);
     CHECK_FALSE(EventListItems::focusRow(items, NoteDragPreview{.dragging = true}).has_value());
-    CHECK_FALSE(EventListItems::focusRow(items, NoteDragPreview{.dragging = true, .focus = {0, 5}}).has_value());
+    CHECK_FALSE(EventListItems::focusRow(items, NoteDragPreview{.dragging = true, .focus = sequenceNote(seq, 0, 5)})
+                    .has_value());
 }
 
 TEST_CASE("dragged points are listed where the drag shows them", "[ui][event-list]")
@@ -569,9 +574,13 @@ TEST_CASE("hold points that are not sent are not listed", "[ui][event-list]")
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 11, 50, true});
-    track.addEvent({MidiEvent::Type::ControlChange, 1920, 11, 50, true});
-    track.addEvent({MidiEvent::Type::ControlChange, 1920, 11, 100, true});
+    track.addClip(MidiClip{0,
+                           0,
+                           0,
+                           {{},
+                            {{MidiEvent::Type::ControlChange, 0, 11, 50, true},
+                             {MidiEvent::Type::ControlChange, 1920, 11, 50, true},
+                             {MidiEvent::Type::ControlChange, 1920, 11, 100, true}}}});
     seq.addTrack(track);
 
     const auto items = EventListItems::build(seq, {0}, nullptr);

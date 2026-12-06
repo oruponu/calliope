@@ -1,8 +1,10 @@
 #include "model/MidiSequence.h"
+#include "model/clip/MidiClip.h"
 #include "model/event/MidiNote.h"
 #include "model/track/MidiTrack.h"
 #include "model/track/TrackId.h"
 #include "support/MidiNoteTestHelpers.h"
+#include "support/TrackContentTestHelpers.h"
 #include "undo/track/ChannelChangeAction.h"
 #include "undo/track/TrackAddAction.h"
 #include "undo/track/TrackMoveAction.h"
@@ -10,6 +12,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <utility>
 #include <vector>
+
+using TrackContentTest::clipOf;
+using TrackContentTest::notesOf;
 
 TEST_CASE("redoing a track addition restores the same id", "[undo][track]")
 {
@@ -71,7 +76,7 @@ TEST_CASE("redoing the addition of a given track restores its contents and id", 
     seq.addTrack();
     MidiTrack track;
     track.setName("Bass");
-    track.addNote({40, 90, 0, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{40, 90, 0, 480}}, {}}});
     TrackAddAction action(&seq, 0, track);
     action.perform();
     const TrackId added = seq.getTrack(0).getId();
@@ -80,7 +85,7 @@ TEST_CASE("redoing the addition of a given track restores its contents and id", 
     action.undo();
     action.perform();
     CHECK(seq.getTrack(0).getId() == added);
-    CHECK(seq.getTrack(0).getNotes() == std::vector<MidiNote>{{40, 90, 0, 480}});
+    CHECK(notesOf(seq.getTrack(0)) == std::vector<MidiNote>{{40, 90, 0, 480}});
 }
 
 TEST_CASE("undoing a track move restores the previous order", "[undo][track]")
@@ -123,8 +128,8 @@ TEST_CASE("undoing a track removal restores its contents", "[undo][track]")
     seq.addTrack();
     seq.setTrackName(1, "Bass");
     seq.setTrackChannel(1, 2);
-    seq.addNote(1, {40, 90, 0, 480});
-    seq.addNote(1, {43, 80, 480, 240});
+    seq.addNote(clipOf(seq, 1), {40, 90, 0, 480});
+    seq.addNote(clipOf(seq, 1), {43, 80, 480, 240});
     TrackRemoveAction action(&seq, 1);
     action.perform();
     action.undo();
@@ -132,7 +137,7 @@ TEST_CASE("undoing a track removal restores its contents", "[undo][track]")
     const MidiTrack& restored = seq.getTrack(1);
     CHECK(restored.getName() == "Bass");
     CHECK(restored.getChannel() == 2);
-    CHECK(restored.getNotes() == std::vector<MidiNote>{{40, 90, 0, 480}, {43, 80, 480, 240}});
+    CHECK(notesOf(restored) == std::vector<MidiNote>{{40, 90, 0, 480}, {43, 80, 480, 240}});
 }
 
 TEST_CASE("undoing a track removal makes routes to it resolve again", "[undo][track]")

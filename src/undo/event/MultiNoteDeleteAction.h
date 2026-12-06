@@ -9,9 +9,9 @@
 
 struct DeletedNoteInfo
 {
-    int trackIndex;
+    ClipId clip;
     int noteIndex;
-    MidiNote note;
+    MidiNote note; // content ticks
 };
 
 class MultiNoteDeleteAction : public juce::UndoableAction
@@ -20,23 +20,23 @@ public:
     template <typename NoteRefSet>
     MultiNoteDeleteAction(MidiSequence* seq, const NoteRefSet& selectedNotes) : sequence(seq)
     {
-        std::map<int, std::vector<int>> byTrack;
+        std::map<ClipId, std::vector<int>> byClip;
         for (const auto& ref : selectedNotes)
-            byTrack[ref.trackIndex].push_back(ref.noteIndex);
+            byClip[ref.clip].push_back(ref.noteIndex);
 
-        for (auto& [trackIdx, indices] : byTrack)
+        for (auto& [clip, indices] : byClip)
             std::sort(indices.begin(), indices.end(), std::greater<int>());
 
-        for (const auto& [trackIdx, indices] : byTrack)
+        for (const auto& [clip, indices] : byClip)
             for (int idx : indices)
-                deletedNotes.push_back({trackIdx, idx, seq->getTrack(trackIdx).getNote(idx)});
+                deletedNotes.push_back({clip, idx, seq->getClip(clip).getContent().notes[static_cast<size_t>(idx)]});
     }
 
     bool perform() override
     {
         MidiSequence::ChangeBatch batch(*sequence);
         for (const auto& info : deletedNotes)
-            sequence->removeNote(info.trackIndex, info.noteIndex);
+            sequence->removeNote(info.clip, info.noteIndex);
         return true;
     }
 
@@ -44,7 +44,7 @@ public:
     {
         MidiSequence::ChangeBatch batch(*sequence);
         for (auto it = deletedNotes.rbegin(); it != deletedNotes.rend(); ++it)
-            sequence->insertNote(it->trackIndex, it->noteIndex, it->note);
+            sequence->insertNote(it->clip, it->noteIndex, it->note);
         return true;
     }
 

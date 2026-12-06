@@ -29,10 +29,11 @@ void LayeredNoteEdits::apply(const std::vector<NoteEdit>& edits, const juce::Str
             recorded.push_back({edit.ref.noteIndex, edit.fields});
             continue;
         }
-        const auto& before = sequence.getTrack(edit.ref.trackIndex).getNote(edit.ref.noteIndex);
-        const auto after = edit.fields.appliedTo(before);
+        const auto& clip = sequence.getClip(edit.ref.clip);
+        const auto& before = clip.getContent().notes[static_cast<size_t>(edit.ref.noteIndex)];
+        const auto after = clip.toContentNote(edit.fields.appliedTo(clip.toSongNote(before)));
         if (!sameNote(before, after))
-            modifications.push_back({edit.ref.trackIndex, edit.ref.noteIndex, before, after});
+            modifications.push_back({edit.ref.clip, edit.ref.noteIndex, before, after});
     }
 
     if (!modifications.empty())

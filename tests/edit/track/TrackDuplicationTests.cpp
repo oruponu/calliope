@@ -3,10 +3,14 @@
 #include "model/event/MidiNote.h"
 #include "model/track/PluginAssignment.h"
 #include "support/MidiNoteTestHelpers.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <string>
 #include <vector>
+
+using TrackContentTest::clipOf;
+using TrackContentTest::notesOf;
 
 namespace
 {
@@ -25,12 +29,12 @@ TEST_CASE("a track copy keeps the notes and the channel", "[model][track]")
     MidiSequence seq;
     seq.addTrack();
     seq.setTrackChannel(0, 10);
-    seq.addNote(0, {36, 100, 0, 240});
-    seq.addNote(0, {38, 90, 480, 240});
+    seq.addNote(clipOf(seq, 0), {36, 100, 0, 240});
+    seq.addNote(clipOf(seq, 0), {38, 90, 480, 240});
 
     const MidiTrack copy = TrackDuplication::makeCopy(seq, 0);
     CHECK(copy.getChannel() == 10);
-    CHECK(copy.getNotes() == std::vector<MidiNote>{{36, 100, 0, 240}, {38, 90, 480, 240}});
+    CHECK(notesOf(copy) == std::vector<MidiNote>{{36, 100, 0, 240}, {38, 90, 480, 240}});
 }
 
 TEST_CASE("a copy of a named track gets number 2", "[model][track]")

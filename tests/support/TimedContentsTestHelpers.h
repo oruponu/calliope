@@ -2,6 +2,7 @@
 
 #include "model/SequenceContents.h"
 #include "model/TimedContents.h"
+#include "model/clip/MidiClip.h"
 #include <utility>
 
 namespace TimedContentsTest
@@ -18,10 +19,7 @@ inline SequenceContents toSequenceContents(const TimedContents& timed)
     for (const auto& source : timed.tracks)
     {
         MidiTrack track;
-        for (const auto& note : source.notes)
-            track.addNote(note);
-        for (const auto& event : source.events)
-            track.addEvent(event);
+        track.addClip(MidiClip{0, 0, 0, {source.notes, source.events}});
         for (const auto& sysEx : source.sysExEvents)
             track.addSysEx(sysEx);
         for (const auto& meta : source.metaEvents)

@@ -694,46 +694,52 @@ bool EventListComponent::moveEditedNote(int tick)
 bool EventListComponent::modifyEditedNote(const std::function<void(MidiNote&)>& change)
 {
     const auto& item = editedItem;
-    if (item.trackIndex >= sequence->getNumTracks() || item.sourceIndex < 0 ||
-        item.sourceIndex >= sequence->getTrack(item.trackIndex).getNumNotes())
+    if (!sequence->locate(item.clip).has_value())
+        return false;
+    const auto& clip = sequence->getClip(item.clip);
+    const auto& notes = clip.getContent().notes;
+    if (item.sourceIndex < 0 || item.sourceIndex >= static_cast<int>(notes.size()))
         return false;
 
-    const auto before = sequence->getTrack(item.trackIndex).getNote(item.sourceIndex);
-    auto after = before;
+    const auto before = notes[static_cast<size_t>(item.sourceIndex)];
+    auto after = clip.toSongNote(before);
     change(after);
-    return undoHistory.perform(new NoteModifyAction(sequence, item.trackIndex, item.sourceIndex, before, after));
+    return undoHistory.perform(
+        new NoteModifyAction(sequence, item.clip, item.sourceIndex, before, clip.toContentNote(after)));
+}
+
+std::optional<std::vector<MidiEvent>> EventListComponent::editedClipEvents() const
+{
+    if (!sequence->locate(editedItem.clip).has_value())
+        return std::nullopt;
+    return sequence->getClip(editedItem.clip).songEvents();
 }
 
 bool EventListComponent::moveEditedEvent(int tick)
 {
-    if (editedItem.trackIndex >= sequence->getNumTracks())
-        return false;
-    const auto& events = sequence->getTrack(editedItem.trackIndex).getEvents();
-    return replaceEditedEvents(ChannelEventEdits::moveTo(events, editedItem.sourceIndex, tick));
+    const auto events = editedClipEvents();
+    return events.has_value() && replaceEditedEvents(ChannelEventEdits::moveTo(*events, editedItem.sourceIndex, tick));
 }
 
 bool EventListComponent::setEditedEventValue(int value)
 {
-    if (editedItem.trackIndex >= sequence->getNumTracks())
-        return false;
-    const auto& events = sequence->getTrack(editedItem.trackIndex).getEvents();
-    return replaceEditedEvents(ChannelEventEdits::setValue(events, editedItem.sourceIndex, value));
+    const auto events = editedClipEvents();
+    return events.has_value() &&
+           replaceEditedEvents(ChannelEventEdits::setValue(*events, editedItem.sourceIndex, value));
 }
 
 bool EventListComponent::setEditedControllerNumber(int number)
 {
-    if (editedItem.trackIndex >= sequence->getNumTracks())
-        return false;
-    const auto& events = sequence->getTrack(editedItem.trackIndex).getEvents();
-    return replaceEditedEvents(ChannelEventEdits::setControllerNumber(events, editedItem.sourceIndex, number));
+    const auto events = editedClipEvents();
+    return events.has_value() &&
+           replaceEditedEvents(ChannelEventEdits::setControllerNumber(*events, editedItem.sourceIndex, number));
 }
 
 bool EventListComponent::setEditedKeyPressureNote(int number)
 {
-    if (editedItem.trackIndex >= sequence->getNumTracks())
-        return false;
-    const auto& events = sequence->getTrack(editedItem.trackIndex).getEvents();
-    return replaceEditedEvents(ChannelEventEdits::setNoteNumber(events, editedItem.sourceIndex, number));
+    const auto events = editedClipEvents();
+    return events.has_value() &&
+           replaceEditedEvents(ChannelEventEdits::setNoteNumber(*events, editedItem.sourceIndex, number));
 }
 
 bool EventListComponent::replaceEditedEvents(ControllerPointEditResult result)
@@ -741,11 +747,11 @@ bool EventListComponent::replaceEditedEvents(ControllerPointEditResult result)
     if (result.selected.empty())
         return false;
 
-    const auto& track = sequence->getTrack(editedItem.trackIndex);
+    const auto& clip = sequence->getClip(editedItem.clip);
     // Set first: the edit's rebuild finds the event by its new index to keep it on its row.
     const int previousIndex = std::exchange(editedItem.sourceIndex, *result.selected.begin());
-    if (undoHistory.perform(
-            new ReplaceEventsAction(sequence, track.getId(), track.getEvents(), std::move(result.events))))
+    if (undoHistory.perform(new ReplaceEventsAction(sequence, clip.getId(), clip.getContent().events,
+                                                    clip.toContentEvents(result.events))))
         return true;
     editedItem.sourceIndex = previousIndex;
     return false;

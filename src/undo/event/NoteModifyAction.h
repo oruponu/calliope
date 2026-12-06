@@ -6,20 +6,21 @@
 class NoteModifyAction : public juce::UndoableAction
 {
 public:
-    NoteModifyAction(MidiSequence* seq, int trackIndex, int noteIndex, const MidiNote& before, const MidiNote& after)
-        : sequence(seq), trackIdx(trackIndex), noteIdx(noteIndex), beforeNote(before), afterNote(after)
+    // Content ticks.
+    NoteModifyAction(MidiSequence* seq, ClipId clipId, int noteIndex, const MidiNote& before, const MidiNote& after)
+        : sequence(seq), clip(clipId), noteIdx(noteIndex), beforeNote(before), afterNote(after)
     {
     }
 
     bool perform() override
     {
-        sequence->setNote(trackIdx, noteIdx, afterNote);
+        sequence->setNote(clip, noteIdx, afterNote);
         return true;
     }
 
     bool undo() override
     {
-        sequence->setNote(trackIdx, noteIdx, beforeNote);
+        sequence->setNote(clip, noteIdx, beforeNote);
         return true;
     }
 
@@ -27,7 +28,7 @@ public:
 
 private:
     MidiSequence* sequence;
-    int trackIdx;
+    ClipId clip;
     int noteIdx;
     MidiNote beforeNote;
     MidiNote afterNote;

@@ -6,21 +6,21 @@
 class NoteAddAction : public juce::UndoableAction
 {
 public:
-    NoteAddAction(MidiSequence* seq, int trackIndex, const MidiNote& note)
-        : sequence(seq), trackIdx(trackIndex), note(note)
+    NoteAddAction(MidiSequence* seq, ClipId clipId, const MidiNote& contentNote)
+        : sequence(seq), clip(clipId), note(contentNote)
     {
     }
 
     bool perform() override
     {
-        sequence->addNote(trackIdx, note);
-        addedIndex = sequence->getTrack(trackIdx).getNumNotes() - 1;
+        sequence->addNote(clip, note);
+        addedIndex = static_cast<int>(sequence->getClip(clip).getContent().notes.size()) - 1;
         return true;
     }
 
     bool undo() override
     {
-        sequence->removeNote(trackIdx, addedIndex);
+        sequence->removeNote(clip, addedIndex);
         return true;
     }
 
@@ -30,7 +30,7 @@ public:
 
 private:
     MidiSequence* sequence;
-    int trackIdx;
+    ClipId clip;
     MidiNote note;
     int addedIndex = -1;
 };

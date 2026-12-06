@@ -1,5 +1,6 @@
 #include "ui/arrangement/ArrangementLanes.h"
 #include "engine/playback/PlaybackSnapshot.h"
+#include "model/clip/ClipFlattening.h"
 #include "model/grid/TimelineGrid.h"
 #include "ui/arrangement/LaneOverview.h"
 #include "ui/pianoroll/GridLineColours.h"
@@ -214,7 +215,7 @@ void ArrangementLanes::drawNotes(juce::Graphics& g, juce::Rectangle<int> clip)
 
     for (int i = firstRow; i <= lastRow; ++i)
     {
-        const auto& notes = sequence->getTrack(i).getNotes();
+        const auto notes = ClipFlattening::playedNotes(sequence->getTrack(i).getClips());
         const auto range = pitchRange(notes);
         const auto span = noteSpan(notes);
         if (!range || !span)

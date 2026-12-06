@@ -1,11 +1,12 @@
 #pragma once
 
+#include "model/clip/ClipId.h"
 #include "model/event/MidiNote.h"
 
 struct NoteModification
 {
-    int trackIndex;
+    ClipId clip;
     int noteIndex;
-    MidiNote before;
-    MidiNote after;
+    MidiNote before; // content ticks
+    MidiNote after;  // content ticks
 };

@@ -1,5 +1,5 @@
 #include "engine/playback/PlaybackSnapshot.h"
-#include "model/controller/ControllerRamps.h"
+#include "model/clip/ClipFlattening.h"
 #include <algorithm>
 
 double PlaybackSnapshot::getTempoAt(int tick) const
@@ -71,9 +71,9 @@ PlaybackSnapshot PlaybackSnapshot::build(const MidiSequence& seq, const Take* ta
         const PlaybackTrackContext ctx = makePlaybackTrackContext(seq, t);
         snap.contexts.push_back(ctx);
 
-        for (const auto& note : track.getNotes())
+        for (const auto& note : ClipFlattening::playedNotes(track.getClips()))
             snap.notes.push_back({ctx, note});
-        for (const auto& event : expandControllerRamps(track.getEvents()))
+        for (const auto& event : ClipFlattening::playedEvents(track.getClips()))
             snap.events.push_back({ctx, event});
         for (const auto& sysEx : track.getSysExEvents())
             snap.sysExEvents.push_back({ctx, sysEx});

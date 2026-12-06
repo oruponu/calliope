@@ -1,7 +1,11 @@
 #include "engine/render/RenderEventScheduler.h"
+#include "model/clip/MidiClip.h"
+#include "support/TrackContentTestHelpers.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <variant>
+
+using TrackContentTest::clipOf;
 
 namespace
 {
@@ -22,7 +26,7 @@ TEST_CASE("an event is placed at the sample its tick plays at", "[render-schedul
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 480, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 480, 480}}, {}}});
     seq.addTrack(track);
     const auto rendered = PlaybackSnapshot::build(seq);
     RenderEventScheduler scheduler(rendered, 0, 960, 48000.0);
@@ -39,7 +43,7 @@ TEST_CASE("tempo changes are followed when placing events", "[render-scheduler]"
     MidiSequence seq;
     seq.setTempoChanges({{0, 120.0}, {960, 60.0}});
     MidiTrack track;
-    track.addNote({60, 100, 1440, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 1440, 480}}, {}}});
     seq.addTrack(track);
     const auto rendered = PlaybackSnapshot::build(seq);
     RenderEventScheduler scheduler(rendered, 0, 1920, 48000.0);
@@ -55,8 +59,12 @@ TEST_CASE("events before the start are chased at sample zero", "[render-schedule
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addEvent({.type = MidiEvent::Type::ProgramChange, .tick = 0, .data1 = 40});
-    track.addEvent({.type = MidiEvent::Type::ControlChange, .tick = 480, .data1 = 7, .data2 = 100});
+    track.addClip(MidiClip{0,
+                           0,
+                           0,
+                           {{},
+                            {{.type = MidiEvent::Type::ProgramChange, .tick = 0, .data1 = 40},
+                             {.type = MidiEvent::Type::ControlChange, .tick = 480, .data1 = 7, .data2 = 100}}}});
     seq.addTrack(track);
     const auto rendered = PlaybackSnapshot::build(seq);
     RenderEventScheduler scheduler(rendered, 960, 1920, 48000.0);
@@ -81,7 +89,7 @@ TEST_CASE("a note that starts before the start is not played", "[render-schedule
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 480, 960});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 480, 960}}, {}}});
     seq.addTrack(track);
     const auto rendered = PlaybackSnapshot::build(seq);
     RenderEventScheduler scheduler(rendered, 960, 1920, 48000.0);
@@ -98,7 +106,7 @@ TEST_CASE("a note still sounding at the end is released at the end", "[render-sc
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 960, 1920});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 960, 1920}}, {}}});
     seq.addTrack(track);
     const auto rendered = PlaybackSnapshot::build(seq);
     RenderEventScheduler scheduler(rendered, 0, 1920, 48000.0);
@@ -122,8 +130,8 @@ TEST_CASE("sustain and sostenuto are released at the end for each target and cha
     seq.setTrackOutputDestination(1, MidiTrack::OutputDestination::Plugin);
     seq.setTrackRouteTarget(1, target);
     seq.setTrackChannel(1, 2);
-    seq.addNote(0, {60, 100, 0, 2880});
-    seq.addNote(1, {62, 100, 0, 2880});
+    seq.addNote(clipOf(seq, 0), {60, 100, 0, 2880});
+    seq.addNote(clipOf(seq, 1), {62, 100, 0, 2880});
     const auto rendered = PlaybackSnapshot::build(seq);
     RenderEventScheduler scheduler(rendered, 0, 1920, 48000.0);
 
@@ -153,8 +161,7 @@ TEST_CASE("a note-off comes before a note-on at the same sample", "[render-sched
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 0, 480});
-    track.addNote({62, 100, 480, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 0, 480}, {62, 100, 480, 480}}, {}}});
     seq.addTrack(track);
     const auto rendered = PlaybackSnapshot::build(seq);
     RenderEventScheduler scheduler(rendered, 0, 960, 48000.0);
@@ -172,7 +179,7 @@ TEST_CASE("an event at the boundary is left for the next take", "[render-schedul
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({60, 100, 480, 480});
+    track.addClip(MidiClip{0, 0, 0, {{{60, 100, 480, 480}}, {}}});
     seq.addTrack(track);
     const auto rendered = PlaybackSnapshot::build(seq);
     RenderEventScheduler scheduler(rendered, 0, 960, 48000.0);

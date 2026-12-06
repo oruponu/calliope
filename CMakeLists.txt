@@ -14,6 +14,9 @@ add_library(CalliopeModel STATIC
     src/model/TrackOrder.cpp
     src/model/chase/ChaseDifference.cpp
     src/model/chase/ChaseScan.cpp
+    src/model/clip/ClipCoverage.cpp
+    src/model/clip/ClipFlattening.cpp
+    src/model/clip/MidiClip.cpp
     src/model/controller/ControllerLineValue.cpp
     src/model/controller/ControllerPointConversion.cpp
     src/model/controller/ControllerRamps.cpp

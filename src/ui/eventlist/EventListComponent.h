@@ -15,6 +15,7 @@
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -88,6 +89,8 @@ private:
     void selectAlso(int row);
     bool moveEditedNote(int tick);
     bool modifyEditedNote(const std::function<void(MidiNote&)>& change);
+    // The edited event's clip's events in song ticks, or nothing when the clip is gone.
+    std::optional<std::vector<MidiEvent>> editedClipEvents() const;
     bool moveEditedEvent(int tick);
     bool setEditedEventValue(int value);
     bool setEditedControllerNumber(int number);

@@ -132,6 +132,7 @@ target_sources(CalliopeTests PRIVATE
     io/smf/MidiFileLoadTests.cpp
     io/smf/MidiFileRoundTripTests.cpp
     model/DefaultTimelineTests.cpp
+    model/MidiSequenceClipTests.cpp
     model/MidiSequenceNotificationTests.cpp
     model/RouteTargetTests.cpp
     model/SequenceContentsRulesTests.cpp
@@ -139,6 +140,9 @@ target_sources(CalliopeTests PRIVATE
     model/TimelineLookupTests.cpp
     model/TrackIdTests.cpp
     model/TrackOrderTests.cpp
+    model/clip/ClipCoverageTests.cpp
+    model/clip/ClipFlatteningTests.cpp
+    model/clip/MidiClipTests.cpp
     model/controller/ControllerKindTests.cpp
     model/controller/ControllerLineValueTests.cpp
     model/controller/ControllerPointConversionTests.cpp
@@ -194,6 +198,7 @@ target_sources(CalliopeTests PRIVATE
     undo/ReplaceTimedContentsActionTests.cpp
     undo/SavePointTrackerTests.cpp
     undo/UndoHistoryTests.cpp
+    undo/event/NoteActionClipTests.cpp
     undo/event/RecordTakeActionTests.cpp
     undo/event/ReplaceEventsActionTests.cpp
     undo/track/TrackActionTests.cpp

@@ -2,6 +2,7 @@
 #include "io/project/ProjectXmlNames.h"
 #include "io/project/XmlNumberText.h"
 #include "model/notation/SysExHex.h"
+#include "model/track/OnlyClip.h"
 #include <array>
 #include <cstddef>
 #include <iterator>
@@ -138,8 +139,9 @@ void writeTrack(juce::XmlElement& element, const MidiTrack& track, const Project
     if (const auto& assignment = track.getPluginAssignment())
         writePlugin(element, *assignment, stateSource ? stateSource(track.getId()) : std::nullopt);
 
+    const auto& content = onlyClip(track).getContent();
     auto* notes = element.createNewChildElement(names::notesTag);
-    prependChildren(*notes, track.getNotes(), names::noteTag,
+    prependChildren(*notes, content.notes, names::noteTag,
                     [](juce::XmlElement& noteElement, const MidiNote& note)
                     {
                         noteElement.setAttribute(names::tickAttr, note.startTick);
@@ -149,7 +151,7 @@ void writeTrack(juce::XmlElement& element, const MidiTrack& track, const Project
                     });
 
     auto* events = element.createNewChildElement(names::eventsTag);
-    prependChildren(*events, track.getEvents(), names::eventTag,
+    prependChildren(*events, content.events, names::eventTag,
                     [](juce::XmlElement& eventElement, const MidiEvent& event)
                     {
                         eventElement.setAttribute(names::typeAttr, labelOf(event.type, names::eventTypes));

@@ -1,3 +1,4 @@
+#include "model/track/OnlyClip.h"
 #include "support/KeySignatureStringMaker.h"
 #include "support/MetaEventStringMaker.h"
 #include "support/MidiEventTestHelpers.h"
@@ -6,6 +7,7 @@
 #include "support/SysExEventStringMaker.h"
 #include "support/TempoStringMaker.h"
 #include "support/TimeSignatureStringMaker.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <vector>
@@ -17,6 +19,8 @@
 #endif
 
 using MidiFileTest::at;
+using TrackContentTest::eventsOf;
+using TrackContentTest::notesOf;
 
 namespace
 {
@@ -48,12 +52,12 @@ TEST_CASE("a format 0 file is split into one track per channel", "[io][midifile]
     REQUIRE(loaded->tracks.size() == 2);
     CHECK(loaded->tracks[0].getName() == "Ch.1");
     CHECK(loaded->tracks[0].getChannel() == 1);
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 90, 0, 480}});
-    CHECK(loaded->tracks[0].getEvents() == std::vector<MidiEvent>{{MidiEvent::Type::ControlChange, 240, 7, 80, true}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 90, 0, 480}});
+    CHECK(eventsOf(loaded->tracks[0]) == std::vector<MidiEvent>{{MidiEvent::Type::ControlChange, 240, 7, 80, true}});
     CHECK(loaded->tracks[1].getName() == "Ch.10");
     CHECK(loaded->tracks[1].getChannel() == 10);
-    CHECK(loaded->tracks[1].getNotes() == std::vector<MidiNote>{{36, 100, 0, 120}, {38, 110, 480, 120}});
-    CHECK(loaded->tracks[1].getEvents().empty());
+    CHECK(notesOf(loaded->tracks[1]) == std::vector<MidiNote>{{36, 100, 0, 120}, {38, 110, 480, 120}});
+    CHECK(eventsOf(loaded->tracks[1]).empty());
 }
 
 TEST_CASE("a format 0 file puts its sysex on a SysEx track first", "[io][midifile][sysex]")
@@ -75,12 +79,12 @@ TEST_CASE("a format 0 file puts its sysex on a SysEx track first", "[io][midifil
     CHECK(loaded->tracks[0].getName() == "SysEx");
     CHECK(loaded->tracks[0].getChannel() == 1);
     CHECK(loaded->tracks[0].getSysExEvents() == std::vector<SysExEvent>{{0, gsReset}});
-    CHECK(loaded->tracks[0].getNotes().empty());
-    CHECK(loaded->tracks[0].getEvents().empty());
+    CHECK(notesOf(loaded->tracks[0]).empty());
+    CHECK(eventsOf(loaded->tracks[0]).empty());
     CHECK(loaded->tracks[1].getName() == "Ch.1");
-    CHECK(loaded->tracks[1].getNotes() == std::vector<MidiNote>{{60, 90, 0, 480}});
+    CHECK(notesOf(loaded->tracks[1]) == std::vector<MidiNote>{{60, 90, 0, 480}});
     CHECK(loaded->tracks[2].getName() == "Ch.10");
-    CHECK(loaded->tracks[2].getNotes() == std::vector<MidiNote>{{36, 100, 0, 120}});
+    CHECK(notesOf(loaded->tracks[2]) == std::vector<MidiNote>{{36, 100, 0, 120}});
 }
 
 TEST_CASE("a format 0 file with only sysex loads as one SysEx track", "[io][midifile][sysex]")
@@ -117,8 +121,8 @@ TEST_CASE("a format 1 track takes its channel from its first channel event", "[i
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
     CHECK(loaded->tracks[0].getChannel() == 3);
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
-    CHECK(loaded->tracks[0].getEvents() == std::vector<MidiEvent>{{MidiEvent::Type::ProgramChange, 0, 5, 0}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(eventsOf(loaded->tracks[0]) == std::vector<MidiEvent>{{MidiEvent::Type::ProgramChange, 0, 5, 0}});
 }
 
 TEST_CASE("a format 1 track keeps its meta events in file order", "[io][midifile][meta]")
@@ -262,7 +266,7 @@ TEST_CASE("a meta event outside the standard types is dropped", "[io][midifile][
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}});
     CHECK(loaded->tracks[0].getMetaEvents().empty());
 }
 
@@ -306,6 +310,24 @@ TEST_CASE("a track with only meta events stays a track", "[io][midifile][meta]")
     CHECK(loaded->tracks[0].getName() == "Lyrics");
     CHECK(loaded->tracks[0].getChannel() == 1);
     CHECK(loaded->tracks[0].getMetaEvents() == std::vector<MetaEvent>{{0, 0x05, {'l', 'a'}}});
+}
+
+TEST_CASE("A track with only meta events loads with one empty clip", "[io][midifile][clip]")
+{
+    juce::MidiMessageSequence conductor;
+    juce::MidiMessageSequence events;
+    events.addEvent(at(juce::MidiMessage::textMetaEvent(0x03, "Lyrics"), 0));
+    juce::MidiFile midiFile;
+    midiFile.setTicksPerQuarterNote(480);
+    midiFile.addTrack(conductor);
+    midiFile.addTrack(events);
+
+    const auto loaded = MidiFileTest::loadBytes(MidiFileTest::toBytes(midiFile, 1));
+
+    REQUIRE(loaded);
+    REQUIRE(loaded->tracks.size() == 1);
+    REQUIRE(loaded->tracks[0].getClips().size() == 1);
+    CHECK(onlyClip(loaded->tracks[0]).getContent() == ClipContent{});
 }
 
 TEST_CASE("a format 1 track keeps its sysex in file order", "[io][midifile][sysex]")
@@ -353,7 +375,7 @@ TEST_CASE("a format 1 first track with sysex becomes a track", "[io][midifile][s
     CHECK(loaded->tracks[0].getChannel() == 1);
     CHECK(loaded->tracks[0].getSysExEvents() == std::vector<SysExEvent>{{0, gsReset}});
     CHECK(loaded->tracks[1].getChannel() == 3);
-    CHECK(loaded->tracks[1].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(loaded->tracks[1]) == std::vector<MidiNote>{{60, 100, 0, 480}});
 }
 
 TEST_CASE("a sysex before the first channel event does not decide the channel", "[io][midifile][sysex]")
@@ -411,7 +433,7 @@ TEST_CASE("an empty sysex is dropped", "[io][midifile][sysex]")
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
     CHECK(loaded->tracks[0].getSysExEvents().empty());
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}});
 }
 
 TEST_CASE("a sysex without its end byte is dropped", "[io][midifile][sysex]")
@@ -454,11 +476,11 @@ TEST_CASE("format 1 tracks after the first are loaded even when empty", "[io][mi
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 3);
     CHECK(loaded->tracks[0].getName() == "Empty");
-    CHECK(loaded->tracks[0].getNumNotes() == 0);
+    CHECK(notesOf(loaded->tracks[0]).empty());
     CHECK(loaded->tracks[1].getChannel() == 2);
-    CHECK(loaded->tracks[1].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(loaded->tracks[1]) == std::vector<MidiNote>{{60, 100, 0, 480}});
     CHECK(loaded->tracks[2].getName().empty());
-    CHECK(loaded->tracks[2].getNumNotes() == 0);
+    CHECK(notesOf(loaded->tracks[2]).empty());
 }
 
 TEST_CASE("a channel prefix sets the channel of a track without channel events", "[io][midifile]")
@@ -515,7 +537,7 @@ TEST_CASE("a first format 1 track without channel events is not loaded as a trac
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
     CHECK(loaded->tracks[0].getName().empty());
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}});
 }
 
 TEST_CASE("a note without a note-off lasts one quarter note", "[io][midifile]")
@@ -530,7 +552,7 @@ TEST_CASE("a note without a note-off lasts one quarter note", "[io][midifile]")
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 192, 96}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 192, 96}});
 }
 
 TEST_CASE("a file without a tempo at tick 0 starts at 120 bpm", "[io][midifile]")
@@ -709,7 +731,7 @@ TEST_CASE("non-standard chunks are skipped", "[io][midifile]")
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getNotes() == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(notesOf(loaded->tracks[0]) == std::vector<MidiNote>{{60, 100, 0, 480}});
 }
 
 TEST_CASE("a file with SMPTE timing falls back to 480 ticks per quarter note", "[io][midifile]")

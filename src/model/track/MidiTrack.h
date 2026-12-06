@@ -1,5 +1,7 @@
 #pragma once
 
+#include "model/clip/ClipId.h"
+#include "model/clip/MidiClip.h"
 #include "model/event/MetaEvent.h"
 #include "model/event/MidiEvent.h"
 #include "model/event/MidiNote.h"
@@ -26,24 +28,10 @@ public:
 
     TrackId getId() const;
 
-    void addNote(const MidiNote& note);
-    void insertNote(int index, const MidiNote& note);
-    void removeNote(int index);
-    void clear();
-    void sortByStartTime();
-
-    const std::vector<MidiNote>& getNotes() const;
-    MidiNote& getNote(int index);
-    const MidiNote& getNote(int index) const;
-    int getNumNotes() const;
-
-    void addEvent(const MidiEvent& event);
-    void insertEvent(int index, const MidiEvent& event);
-    void removeEvent(int index);
-    void setEvents(std::vector<MidiEvent> newEvents);
-    const std::vector<MidiEvent>& getEvents() const;
-    const MidiEvent& getEvent(int index) const;
-    int getNumEvents() const;
+    const std::vector<MidiClip>& getClips() const;
+    // For building a track before it joins a sequence. The sequence gives each clip its id.
+    void addClip(MidiClip clip);
+    int indexOfClip(ClipId id) const; // -1 when absent
 
     void addSysEx(const SysExEvent& sysEx);
     const std::vector<SysExEvent>& getSysExEvents() const;
@@ -76,8 +64,8 @@ private:
     friend class MidiSequence;
 
     TrackId id{};
-    std::vector<MidiNote> notes;
-    std::vector<MidiEvent> events;
+
+    std::vector<MidiClip> clips;
     std::vector<SysExEvent> sysExEvents;
     std::vector<MetaEvent> metaEvents;
     std::string name;

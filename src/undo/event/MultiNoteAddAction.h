@@ -7,17 +7,18 @@
 class MultiNoteAddAction : public juce::UndoableAction
 {
 public:
-    MultiNoteAddAction(MidiSequence* seq, int trackIndex, const std::vector<MidiNote>& notesToAdd)
-        : sequence(seq), trackIdx(trackIndex), notes(notesToAdd)
+    // Content ticks.
+    MultiNoteAddAction(MidiSequence* seq, ClipId clipId, const std::vector<MidiNote>& notesToAdd)
+        : sequence(seq), clip(clipId), notes(notesToAdd)
     {
     }
 
     bool perform() override
     {
-        addedStartIndex = sequence->getTrack(trackIdx).getNumNotes();
+        addedStartIndex = static_cast<int>(sequence->getClip(clip).getContent().notes.size());
         MidiSequence::ChangeBatch batch(*sequence);
         for (const auto& note : notes)
-            sequence->addNote(trackIdx, note);
+            sequence->addNote(clip, note);
         return true;
     }
 
@@ -25,7 +26,7 @@ public:
     {
         MidiSequence::ChangeBatch batch(*sequence);
         for (int i = static_cast<int>(notes.size()) - 1; i >= 0; --i)
-            sequence->removeNote(trackIdx, addedStartIndex + i);
+            sequence->removeNote(clip, addedStartIndex + i);
         return true;
     }
 
@@ -36,7 +37,7 @@ public:
 
 private:
     MidiSequence* sequence;
-    int trackIdx;
+    ClipId clip;
     std::vector<MidiNote> notes;
     int addedStartIndex = 0;
 };

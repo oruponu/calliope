@@ -1,12 +1,15 @@
 #pragma once
 
 #include "edit/event/NoteLayer.h"
+#include "model/clip/ClipId.h"
 #include <compare>
 
 struct NoteRef
 {
     int trackIndex = -1;
-    // The note's index on the track, or its recorded note id when layer is Recording.
+    // The note's clip; empty for a recorded note.
+    ClipId clip{};
+    // The note's index in the clip's content, or its recorded note id when layer is Recording.
     int noteIndex = -1;
     NoteLayer layer = NoteLayer::Sequence;
 

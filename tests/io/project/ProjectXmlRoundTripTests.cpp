@@ -1,4 +1,5 @@
 #include "io/project/ProjectXml.h"
+#include "model/clip/MidiClip.h"
 #include "support/ChordTestHelpers.h"
 #include "support/KeySignatureStringMaker.h"
 #include "support/MetaEventStringMaker.h"
@@ -8,6 +9,7 @@
 #include "support/SysExEventStringMaker.h"
 #include "support/TempoStringMaker.h"
 #include "support/TimeSignatureStringMaker.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -18,6 +20,9 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+using TrackContentTest::eventsOf;
+using TrackContentTest::notesOf;
 
 namespace
 {
@@ -131,22 +136,23 @@ TEST_CASE("notes and events come back in their stored order", "[io][projectxml]"
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addNote({64, 1, 960, 0});
-    track.addNote({0, 127, 0, 480});
-    track.addNote({127, 0, 2147483646, 1});
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 7, 100, true});
-    track.addEvent({MidiEvent::Type::ProgramChange, 0, 41, 0});
-    track.addEvent({MidiEvent::Type::ChannelPressure, 240, 64, 0});
-    track.addEvent({MidiEvent::Type::KeyPressure, 360, 60, 33});
-    track.addEvent({MidiEvent::Type::PitchBend, 480, 16383, 0, true});
+    track.addClip(MidiClip{0,
+                           0,
+                           0,
+                           {{{64, 1, 960, 0}, {0, 127, 0, 480}, {127, 0, 2147483646, 1}},
+                            {{MidiEvent::Type::ControlChange, 0, 7, 100, true},
+                             {MidiEvent::Type::ProgramChange, 0, 41, 0},
+                             {MidiEvent::Type::ChannelPressure, 240, 64, 0},
+                             {MidiEvent::Type::KeyPressure, 360, 60, 33},
+                             {MidiEvent::Type::PitchBend, 480, 16383, 0, true}}}});
     seq.addTrack(track);
 
     const auto loaded = roundTrip(seq);
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getNotes() == track.getNotes());
-    CHECK(loaded->tracks[0].getEvents() == track.getEvents());
+    CHECK(notesOf(loaded->tracks[0]) == notesOf(track));
+    CHECK(eventsOf(loaded->tracks[0]) == eventsOf(track));
 }
 
 TEST_CASE("sysex keeps its bytes, position and order", "[io][projectxml][sysex]")
@@ -173,7 +179,7 @@ TEST_CASE("sysex is written as spaced uppercase hex after the events", "[io][pro
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 7, 100});
+    track.addClip(MidiClip{0, 0, 0, {{}, {{MidiEvent::Type::ControlChange, 0, 7, 100}}}});
     track.addSysEx({0, {0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, 0x41}});
     seq.addTrack(track);
 
@@ -219,7 +225,7 @@ TEST_CASE("meta events are written as decimal type and spaced hex", "[io][projec
     SequenceContents contents;
     contents.metaEvents.push_back({0, 0x06, {0x49}});
     MidiTrack track;
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 7, 100});
+    track.addClip(MidiClip{0, 0, 0, {{}, {{MidiEvent::Type::ControlChange, 0, 7, 100}}}});
     track.addSysEx({0, {0x41}});
     track.addMetaEvent({0, 0x05, {0x82, 0xA0}});
     track.addMetaEvent({0, 0x00, {}});
@@ -251,16 +257,20 @@ TEST_CASE("a ramp point keeps its ramp", "[io][projectxml]")
 {
     MidiSequence seq;
     MidiTrack track;
-    track.addEvent({MidiEvent::Type::ControlChange, 0, 1, 0, true});
-    track.addEvent({MidiEvent::Type::ControlChange, 480, 1, 64, true});
-    track.addEvent({MidiEvent::Type::PitchBend, 960, 8192, 0, true});
+    track.addClip(MidiClip{0,
+                           0,
+                           0,
+                           {{},
+                            {{MidiEvent::Type::ControlChange, 0, 1, 0, true},
+                             {MidiEvent::Type::ControlChange, 480, 1, 64, true},
+                             {MidiEvent::Type::PitchBend, 960, 8192, 0, true}}}});
     seq.addTrack(track);
 
     const auto loaded = roundTrip(seq);
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(loaded->tracks[0].getEvents() == track.getEvents());
+    CHECK(eventsOf(loaded->tracks[0]) == eventsOf(track));
 }
 
 TEST_CASE("route targets point to the same track after ids are reissued", "[io][projectxml]")

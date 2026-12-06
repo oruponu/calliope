@@ -2,11 +2,12 @@
 # Checked by CheckIncludeDirections.cmake. A new layer, or a new folder in a layer with folder rules, needs a rule here.
 
 set(LAYER_model "")
-set(FOLDER_model "model/event;model/track;model/timeline;model/harmony")
+set(FOLDER_model "model/event;model/timeline;model/clip;model/track;model/harmony")
 set(FOLDER_model/event "")
 set(FOLDER_model/controller "model/event")
-set(FOLDER_model/track "model/event")
 set(FOLDER_model/timeline "")
+set(FOLDER_model/clip "model/event;model/controller;model/timeline")
+set(FOLDER_model/track "model/event;model/clip")
 set(FOLDER_model/harmony "")
 set(FOLDER_model/grid "model/timeline")
 set(FOLDER_model/notation "model/harmony")

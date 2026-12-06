@@ -149,7 +149,9 @@ private:
     int xToTick(int x) const;
     bool showsProgramChange() const;
     std::optional<ControllerKind> editedKind() const;
-    const std::vector<MidiEvent>& displayedEvents(int trackIndex) const;
+    // Both in song ticks.
+    std::vector<MidiEvent> displayedEvents(int trackIndex) const;
+    std::vector<MidiEvent> activeEvents() const;
     std::set<int> displayedSelection() const;
     int hitTestPoint(int x, int y) const;
     // The last program change whose label is under x on the active track; -1 for none or the label panel.

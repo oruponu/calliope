@@ -1,10 +1,15 @@
 #include "model/MidiSequence.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+using TrackContentTest::clipOf;
+using TrackContentTest::eventsOf;
+using TrackContentTest::notesOf;
 
 namespace
 {
@@ -87,17 +92,17 @@ TEST_CASE("note edits notify notesChanged with the track index", "[model][notifi
     seq.addTrack();
     seq.addListener(&listener);
 
-    seq.addNote(1, note);
-    seq.insertNote(1, 0, {62, 100, 0, 480});
-    seq.setNote(1, 1, {64, 90, 480, 240});
-    seq.removeNote(1, 0);
+    seq.addNote(clipOf(seq, 1), note);
+    seq.insertNote(clipOf(seq, 1), 0, {62, 100, 0, 480});
+    seq.setNote(clipOf(seq, 1), 1, {64, 90, 480, 240});
+    seq.removeNote(clipOf(seq, 1), 0);
 
     CHECK(listener.calls == std::vector<std::string>(4, "notes 1"));
-    REQUIRE(seq.getTrack(1).getNumNotes() == 1);
-    CHECK(seq.getTrack(1).getNote(0).noteNumber == 64);
-    CHECK(seq.getTrack(1).getNote(0).velocity == 90);
-    CHECK(seq.getTrack(1).getNote(0).startTick == 480);
-    CHECK(seq.getTrack(1).getNote(0).duration == 240);
+    REQUIRE(notesOf(seq.getTrack(1)).size() == 1);
+    CHECK(notesOf(seq.getTrack(1))[0].noteNumber == 64);
+    CHECK(notesOf(seq.getTrack(1))[0].velocity == 90);
+    CHECK(notesOf(seq.getTrack(1))[0].startTick == 480);
+    CHECK(notesOf(seq.getTrack(1))[0].duration == 240);
 }
 
 TEST_CASE("setting tempo changes notifies tempoChanged", "[model][notification]")
@@ -135,7 +140,7 @@ TEST_CASE("a batch holds notifications until it ends", "[model][notification]")
     {
         MidiSequence::ChangeBatch batch(seq);
         seq.setTrackMuted(0, true);
-        seq.addNote(0, note);
+        seq.addNote(clipOf(seq, 0), note);
         CHECK(listener.calls.empty());
     }
 
@@ -153,7 +158,7 @@ TEST_CASE("a batch notifies each kind once in a fixed order", "[model][notificat
         MidiSequence::ChangeBatch batch(seq);
         seq.setChordChanges({ChordChange::noChord(0)});
         seq.setTempoChanges({{0, 90.0}});
-        seq.addNote(0, note);
+        seq.addNote(clipOf(seq, 0), note);
         seq.setTrackMuted(0, true);
         seq.setTempoChanges({{0, 100.0}});
         seq.setTrackSolo(0, true);
@@ -172,8 +177,8 @@ TEST_CASE("a batch that changes notes in one track passes that track's index", "
 
     {
         MidiSequence::ChangeBatch batch(seq);
-        seq.addNote(1, note);
-        seq.addNote(1, note);
+        seq.addNote(clipOf(seq, 1), note);
+        seq.addNote(clipOf(seq, 1), note);
     }
 
     CHECK(listener.calls == std::vector<std::string>{"notes 1"});
@@ -189,8 +194,8 @@ TEST_CASE("a batch that changes notes in two tracks passes -1", "[model][notific
 
     {
         MidiSequence::ChangeBatch batch(seq);
-        seq.addNote(0, note);
-        seq.addNote(1, note);
+        seq.addNote(clipOf(seq, 0), note);
+        seq.addNote(clipOf(seq, 1), note);
     }
 
     CHECK(listener.calls == std::vector<std::string>{"notes -1"});
@@ -206,7 +211,7 @@ TEST_CASE("a batch that changes notes and removes a track passes -1", "[model][n
 
     {
         MidiSequence::ChangeBatch batch(seq);
-        seq.addNote(1, note);
+        seq.addNote(clipOf(seq, 1), note);
         seq.removeTrack(0);
     }
 
@@ -295,11 +300,11 @@ TEST_CASE("inserting and removing an event each notify notesChanged for its trac
     seq.addTrack();
     seq.addListener(&listener);
 
-    seq.insertEvent(1, 0, {.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 7, .data2 = 100});
-    seq.removeEvent(1, 0);
+    seq.insertEvent(clipOf(seq, 1), 0, {.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 7, .data2 = 100});
+    seq.removeEvent(clipOf(seq, 1), 0);
 
     CHECK(listener.calls == std::vector<std::string>{"notes 1", "notes 1"});
-    CHECK(seq.getTrack(1).getNumEvents() == 0);
+    CHECK(eventsOf(seq.getTrack(1)).empty());
 }
 
 TEST_CASE("setting events notifies notesChanged for the track", "[model][notification]")
@@ -310,8 +315,8 @@ TEST_CASE("setting events notifies notesChanged for the track", "[model][notific
     seq.addTrack();
     seq.addListener(&listener);
 
-    seq.setEvents(1, {{.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 7, .data2 = 100}});
+    seq.setEvents(clipOf(seq, 1), {{.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 7, .data2 = 100}});
 
     CHECK(listener.calls == std::vector<std::string>{"notes 1"});
-    CHECK(seq.getTrack(1).getNumEvents() == 1);
+    CHECK(eventsOf(seq.getTrack(1)).size() == 1);
 }
