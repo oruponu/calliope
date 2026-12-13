@@ -62,7 +62,7 @@ MidiEvent controlChange(int tick)
 TEST_CASE("note-on fires when range covers startTick", "[engine][processor]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 100, 200});
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -79,7 +79,7 @@ TEST_CASE("note-on fires when range covers startTick", "[engine][processor]")
 TEST_CASE("note-off fires when range passes endTick", "[engine][processor]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 100, 200});
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -96,7 +96,7 @@ TEST_CASE("note-off fires when range passes endTick", "[engine][processor]")
 TEST_CASE("short note that starts and ends within one range is completed in that range", "[engine][processor]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 100, 20});
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -114,7 +114,7 @@ TEST_CASE("short note that starts and ends within one range is completed in that
 TEST_CASE("note-off fires when endTick == toTick", "[engine][processor]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 0, 100});
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -408,9 +408,9 @@ TEST_CASE("sysex inside a loop is sent again after the loop restarts", "[engine]
 TEST_CASE("releaseActiveNotesForTrack offs that track's active notes and removes them", "[engine][processor]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 0, 1000});
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {72, 100, 0, 1000});
     const auto snap = PlaybackSnapshot::build(seq);
 
@@ -437,9 +437,9 @@ TEST_CASE("releaseActiveNotesOnPlugin offs the active notes sent to that plugin 
           "[engine][processor]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackOutputDestination(0, MidiTrack::OutputDestination::Plugin);
     seq.setTrackOutputDestination(1, MidiTrack::OutputDestination::Plugin);
     seq.setTrackRouteTarget(1, seq.getTrack(0).getId());
@@ -471,7 +471,7 @@ TEST_CASE("releaseActiveNotesOnPlugin offs the active notes sent to that plugin 
 TEST_CASE("after snapshot swap, already-started note is not retriggered", "[engine][processor]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addNote(clipOf(seq, seq.getNumTracks() - 1), {60, 100, 0, 1000});
     const auto snapA = PlaybackSnapshot::build(seq);
 

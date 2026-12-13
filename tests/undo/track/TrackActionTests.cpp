@@ -19,7 +19,7 @@ using TrackContentTest::notesOf;
 TEST_CASE("redoing a track addition restores the same id", "[undo][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     TrackAddAction action(&seq, seq.getNumTracks());
     action.perform();
     REQUIRE(action.getAddedIndex() == 1);
@@ -37,8 +37,8 @@ TEST_CASE("redoing a track addition restores the same id", "[undo][track]")
 TEST_CASE("undoing and redoing a track addition in the middle keeps its index and id", "[undo][track]")
 {
     MidiSequence seq;
-    const TrackId first = seq.addTrack().getId();
-    const TrackId second = seq.addTrack().getId();
+    const TrackId first = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
+    const TrackId second = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     TrackAddAction action(&seq, 1);
     action.perform();
     const TrackId added = seq.getTrack(1).getId();
@@ -57,7 +57,7 @@ TEST_CASE("undoing and redoing a track addition in the middle keeps its index an
 TEST_CASE("redoing a track addition makes routes to it resolve again", "[undo][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     TrackAddAction action(&seq, seq.getNumTracks());
     action.perform();
     const TrackId added = seq.getTrack(1).getId();
@@ -73,7 +73,7 @@ TEST_CASE("redoing a track addition makes routes to it resolve again", "[undo][t
 TEST_CASE("redoing the addition of a given track restores its contents and id", "[undo][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     MidiTrack track;
     track.setName("Bass");
     track.addClip(MidiClip{0, 0, 0, {{{40, 90, 0, 480}}, {}}});
@@ -91,9 +91,9 @@ TEST_CASE("redoing the addition of a given track restores its contents and id", 
 TEST_CASE("undoing a track move restores the previous order", "[undo][track]")
 {
     MidiSequence seq;
-    const TrackId first = seq.addTrack().getId();
-    const TrackId second = seq.addTrack().getId();
-    const TrackId third = seq.addTrack().getId();
+    const TrackId first = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
+    const TrackId second = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
+    const TrackId third = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     TrackMoveAction action(&seq, {1, 2, 0});
     action.perform();
     CHECK(seq.indexOf(first) == 2);
@@ -107,9 +107,9 @@ TEST_CASE("undoing a track move restores the previous order", "[undo][track]")
 TEST_CASE("undoing a track removal restores the track at its index with its id", "[undo][track]")
 {
     MidiSequence seq;
-    const TrackId first = seq.addTrack().getId();
-    const TrackId second = seq.addTrack().getId();
-    const TrackId third = seq.addTrack().getId();
+    const TrackId first = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
+    const TrackId second = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
+    const TrackId third = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     TrackRemoveAction action(&seq, 1);
     action.perform();
     CHECK(seq.getNumTracks() == 2);
@@ -124,8 +124,8 @@ TEST_CASE("undoing a track removal restores the track at its index with its id",
 TEST_CASE("undoing a track removal restores its contents", "[undo][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackName(1, "Bass");
     seq.setTrackChannel(1, 2);
     seq.addNote(clipOf(seq, 1), {40, 90, 0, 480});
@@ -143,8 +143,8 @@ TEST_CASE("undoing a track removal restores its contents", "[undo][track]")
 TEST_CASE("undoing a track removal makes routes to it resolve again", "[undo][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    const TrackId target = seq.addTrack().getId();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    const TrackId target = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     seq.setTrackRouteTarget(0, target);
     TrackRemoveAction action(&seq, 1);
     action.perform();
@@ -157,8 +157,8 @@ TEST_CASE("undoing a track removal makes routes to it resolve again", "[undo][tr
 TEST_CASE("a channel change reports the track before changing its channel", "[undo][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     std::vector<std::pair<int, int>> reports;
     ChannelChangeAction action(&seq, 1, 1, 5,
                                [&](int index) { reports.emplace_back(index, seq.getTrack(index).getChannel()); });

@@ -1,7 +1,9 @@
+#include "edit/track/NewTrack.h"
 #include "model/MidiSequence.h"
 #include "model/clip/ClipFlattening.h"
 #include "model/clip/MidiClip.h"
 #include "support/OnlyClip.h"
+#include "support/TrackContentTestHelpers.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
@@ -37,22 +39,38 @@ std::vector<int> clipStarts(const MidiTrack& track)
 }
 } // namespace
 
-TEST_CASE("Every added track holds one clip with its own id", "[model][clip]")
+TEST_CASE("A new track has no clip", "[model][clip]")
 {
     MidiSequence seq;
     seq.addTrack();
-    seq.addTrack();
-    REQUIRE(seq.getTrack(0).getClips().size() == 1);
-    REQUIRE(seq.getTrack(1).getClips().size() == 1);
-    CHECK(seq.getTrack(0).getClips()[0].getId() != ClipId{});
-    CHECK(seq.getTrack(0).getClips()[0].getId() != seq.getTrack(1).getClips()[0].getId());
-    CHECK(seq.getTrack(0).getClips()[0].getLength() == 1920);
+    seq.addTrackAt(0);
+    CHECK(seq.getTrack(0).getClips().empty());
+    CHECK(seq.getTrack(1).getClips().empty());
+}
+
+TEST_CASE("A new document's track has no clip", "[model][clip]")
+{
+    MidiSequence seq;
+    SequenceContents contents;
+    contents.tracks.push_back(NewTrack::make(0));
+    seq.replaceContents(std::move(contents));
+    CHECK(seq.getTrack(0).getClips().empty());
+}
+
+TEST_CASE("An added empty clip gets its own id and a bar", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack(trackWithClip(MidiClip{}));
+    seq.addTrack(trackWithClip(MidiClip{}));
+    CHECK(onlyClip(seq.getTrack(0)).getId() != ClipId{});
+    CHECK(onlyClip(seq.getTrack(0)).getId() != onlyClip(seq.getTrack(1)).getId());
+    CHECK(onlyClip(seq.getTrack(0)).getLength() == 1920);
 }
 
 TEST_CASE("Adding a note past the clip's end grows the clip to the end of that bar", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     seq.addNote(id, {60, 100, 3000, 100});
     CHECK(seq.getClip(id).getLength() == 3840);
@@ -61,7 +79,7 @@ TEST_CASE("Adding a note past the clip's end grows the clip to the end of that b
 TEST_CASE("Lengthening a note, replacing events and setting timed contents also grow the clip", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     seq.addNote(id, {60, 100, 0, 100});
     seq.setNote(id, 0, {60, 100, 0, 2000});
@@ -80,7 +98,7 @@ TEST_CASE("Lengthening a note, replacing events and setting timed contents also 
 TEST_CASE("Inserting a note or an event past the clip's end also grows the clip", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     seq.insertNote(id, 0, {60, 100, 2000, 10});
     CHECK(seq.getClip(id).getLength() == 3840);
@@ -91,7 +109,7 @@ TEST_CASE("Inserting a note or an event past the clip's end also grows the clip"
 TEST_CASE("setTimedContents measures the clip with the time signatures it sets", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     auto timed = seq.getTimedContents();
     timed.timeSignatureChanges = {{0, 4, 4}, {1920, 3, 4}};
@@ -119,7 +137,7 @@ TEST_CASE("A track not yet in a sequence has no clip", "[model][clip]")
 TEST_CASE("Removing notes never shrinks the clip", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     seq.addNote(id, {60, 100, 3000, 100});
     seq.removeNote(id, 0);
@@ -129,8 +147,8 @@ TEST_CASE("Removing notes never shrinks the clip", "[model][clip]")
 TEST_CASE("Reinserting a removed track keeps its clip id", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const MidiTrack removed = seq.getTrack(0);
     const auto id = onlyClip(removed).getId();
     seq.removeTrack(0);
@@ -141,7 +159,7 @@ TEST_CASE("Reinserting a removed track keeps its clip id", "[model][clip]")
 TEST_CASE("A copied track gets new clip ids and editing it leaves the original alone", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto original = onlyClip(seq.getTrack(0)).getId();
     seq.addNote(original, {60, 100, 0, 100});
     seq.addTrackAt(1, seq.getTrack(0));
@@ -154,8 +172,8 @@ TEST_CASE("A copied track gets new clip ids and editing it leaves the original a
 TEST_CASE("locate follows a clip when tracks are reordered", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     seq.reorderTracks({1, 0});
     CHECK(seq.locate(id)->trackIndex == 1);
@@ -177,8 +195,8 @@ TEST_CASE("replaceContents gives each clip a fresh id and adds none", "[model][c
 TEST_CASE("Editing a clip's notes notifies its track", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     RecordingListener listener;
     seq.addListener(&listener);
     seq.addNote(onlyClip(seq.getTrack(1)).getId(), {60, 100, 0, 100});
@@ -205,7 +223,7 @@ TEST_CASE("Adding a note before a clip's start grows the clip forward and keeps 
 TEST_CASE("addNote returns the note's index in the clip's content", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     CHECK(seq.addNote(id, {60, 100, 0, 100}) == 0);
     CHECK(seq.addNote(id, {62, 100, 0, 100}) == 1);
@@ -236,7 +254,7 @@ TEST_CASE("A clip that grows forward moves to its new place in the order", "[mod
 TEST_CASE("An added clip gets a fresh id and covers its content", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto existing = onlyClip(seq.getTrack(0)).getId();
     const auto id = seq.addClip(0, MidiClip{1920, 0, 0, {.notes = {{60, 100, 2000, 100}}}});
     CHECK(id != ClipId{});
@@ -247,7 +265,7 @@ TEST_CASE("An added clip gets a fresh id and covers its content", "[model][clip]
 TEST_CASE("A removed clip comes back with its id", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = seq.addClip(0, MidiClip{3840, 0, 0, {.notes = {{60, 100, 0, 100}}}});
     const auto location = seq.locate(id);
     const auto removed = seq.removeClip(id);

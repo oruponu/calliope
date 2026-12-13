@@ -1,6 +1,5 @@
 #pragma once
 
-#include "model/clip/MidiClip.h"
 #include "model/track/MidiTrack.h"
 #include <string>
 
@@ -11,7 +10,6 @@ inline MidiTrack make(int index)
 {
     MidiTrack track;
     track.setName("Track " + std::to_string(index + 1));
-    track.addClip(MidiClip{0, 0, 0, {}});
     return track;
 }
 } // namespace NewTrack

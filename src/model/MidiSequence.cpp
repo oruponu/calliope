@@ -61,21 +61,9 @@ void MidiSequence::replaceContents(SequenceContents contents)
     notifySequenceReset();
 }
 
-const MidiTrack& MidiSequence::addTrack()
-{
-    return addTrackAt(getNumTracks());
-}
-
 const MidiTrack& MidiSequence::addTrack(MidiTrack track)
 {
     return addTrackAt(getNumTracks(), std::move(track));
-}
-
-const MidiTrack& MidiSequence::addTrackAt(int index)
-{
-    MidiTrack track;
-    track.addClip(MidiClip{0, 0, 0, {}});
-    return addTrackAt(index, std::move(track));
 }
 
 const MidiTrack& MidiSequence::addTrackAt(int index, MidiTrack track)

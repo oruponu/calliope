@@ -4,6 +4,7 @@
 #include "support/MidiNoteTestHelpers.h"
 #include "support/NoteRefStringMaker.h"
 #include "support/OnlyClip.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <ranges>
 #include <vector>
@@ -60,7 +61,7 @@ TEST_CASE("a sequence ref reads the note on the track", "[edit][editable-notes]"
 TEST_CASE("EditableNotes refers to a sequence note by its clip", "[edit][editable-notes]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     seq.addNote(id, {60, 100, 0, 100});
     const EditableNotes notes(seq, nullptr, 0);
@@ -73,7 +74,7 @@ TEST_CASE("EditableNotes refers to a sequence note by its clip", "[edit][editabl
 TEST_CASE("a recorded ref reads the recording layer by id", "[edit][editable-notes]")
 {
     MidiSequence seq;
-    const TrackId id = seq.addTrack().getId();
+    const TrackId id = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     FakeLayer layer;
     layer.take[id] = {{{62, 80, 240, 120}}, {}, {7}};
     const EditableNotes notes(seq, &layer, 0);
@@ -84,7 +85,7 @@ TEST_CASE("a recorded ref reads the recording layer by id", "[edit][editable-not
 TEST_CASE("a held note ends at the playhead", "[edit][editable-notes]")
 {
     MidiSequence seq;
-    const TrackId id = seq.addTrack().getId();
+    const TrackId id = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     FakeLayer layer;
     layer.held = {{id, 64, 70, 480, 9}};
     const EditableNotes notes(seq, &layer, 900);
@@ -95,7 +96,7 @@ TEST_CASE("a held note ends at the playhead", "[edit][editable-notes]")
 TEST_CASE("a held note at the playhead is one tick long", "[edit][editable-notes]")
 {
     MidiSequence seq;
-    const TrackId id = seq.addTrack().getId();
+    const TrackId id = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     FakeLayer layer;
     layer.held = {{id, 64, 70, 900, 9}};
     const EditableNotes notes(seq, &layer, 900);
@@ -131,8 +132,8 @@ TEST_CASE("a track lists its sequence notes, then its recorded notes, then its h
 TEST_CASE("another track's recorded notes are not listed", "[edit][editable-notes]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    const TrackId other = seq.addTrack().getId();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    const TrackId other = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     FakeLayer layer;
     layer.take[other] = {{{62, 80, 240, 120}}, {}, {7}};
     layer.held = {{other, 64, 70, 480, 9}};
@@ -157,7 +158,7 @@ TEST_CASE("only a recorded note whose key is still down is held", "[edit][editab
 {
     MidiSequence seq;
     const TrackId id = seq.addTrack(trackWith({{60, 100, 0, 480}})).getId();
-    const TrackId other = seq.addTrack().getId();
+    const TrackId other = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     FakeLayer layer;
     layer.take[id] = {{{62, 80, 240, 120}}, {}, {7}};
     layer.held = {{id, 64, 70, 480, 9}, {other, 65, 70, 480, 10}};
@@ -172,7 +173,7 @@ TEST_CASE("only a recorded note whose key is still down is held", "[edit][editab
 TEST_CASE("Only the given clip's notes are editable", "[edit][editable-notes]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const ClipId first = seq.addClip(0, MidiClip{0, 1920, 0, {{{60, 100, 0, 480}}, {}}});
     const ClipId second = seq.addClip(0, MidiClip{1920, 1920, 0, {{{62, 100, 0, 480}, {64, 100, 480, 480}}, {}}});
     const EditableNotes notes(seq, nullptr, 0);
@@ -186,7 +187,7 @@ TEST_CASE("Only the given clip's notes are editable", "[edit][editable-notes]")
 TEST_CASE("Recorded notes come with the clip's notes on their track", "[edit][editable-notes]")
 {
     MidiSequence seq;
-    const TrackId id = seq.addTrack().getId();
+    const TrackId id = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     const ClipId first = seq.addClip(0, MidiClip{0, 1920, 0, {{{60, 100, 0, 480}}, {}}});
     const ClipId second = seq.addClip(0, MidiClip{1920, 1920, 0, {{{62, 100, 0, 480}}, {}}});
     FakeLayer layer;

@@ -12,7 +12,7 @@ using TrackContentTest::notesOf;
 TEST_CASE("a recovery file brings back the song and its original file", "[io][recovery]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackName(0, "Piano");
     seq.addNote(clipOf(seq, 0), {60, 100, 0, 480});
     const auto original = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("MySong.calliope");
@@ -31,7 +31,7 @@ TEST_CASE("a recovery file brings back the song and its original file", "[io][re
 TEST_CASE("a recovery file of an untitled song brings back no original file", "[io][recovery]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     juce::TemporaryFile temp(".calliope");
 
     REQUIRE(RecoveryFileIO::save(seq, {}, juce::File{}, temp.getFile()));
@@ -44,7 +44,7 @@ TEST_CASE("a recovery file of an untitled song brings back no original file", "[
 TEST_CASE("saving creates the recovery folder when it does not exist", "[io][recovery]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     juce::TemporaryFile dir;
     const auto file = dir.getFile().getChildFile("Recovery").getChildFile("Recovery.calliope");
 
@@ -65,7 +65,7 @@ TEST_CASE("a file that is not XML does not open as a recovery file", "[io][recov
 TEST_CASE("a recovery file from another project version does not open", "[io][recovery]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     juce::TemporaryFile temp(".calliope");
     REQUIRE(RecoveryFileIO::save(seq, {}, juce::File{}, temp.getFile()));
     const auto root = juce::parseXML(temp.getFile());

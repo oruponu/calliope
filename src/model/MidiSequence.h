@@ -55,11 +55,8 @@ public:
 
     void replaceContents(SequenceContents contents);
 
-    // A track added without one gets one empty clip.
-    const MidiTrack& addTrack();
-    const MidiTrack& addTrack(MidiTrack track);
-    const MidiTrack& addTrackAt(int index);
-    const MidiTrack& addTrackAt(int index, MidiTrack track);
+    const MidiTrack& addTrack(MidiTrack track = {});
+    const MidiTrack& addTrackAt(int index, MidiTrack track = {});
     void insertTrack(int index, const MidiTrack& track);
     void removeTrack(int index);
     void reorderTracks(const std::vector<int>& order);

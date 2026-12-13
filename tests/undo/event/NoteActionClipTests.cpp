@@ -1,5 +1,6 @@
 #include "edit/event/NoteRef.h"
 #include "support/OnlyClip.h"
+#include "support/TrackContentTestHelpers.h"
 #include "undo/event/ClipAddAction.h"
 #include "undo/event/MultiNoteDeleteAction.h"
 #include "undo/event/MultiNoteModifyAction.h"
@@ -11,8 +12,8 @@
 TEST_CASE("A note undo action still finds its note after the track is removed and restored", "[undo][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(1)).getId();
     NoteAddAction add(&seq, id, {60, 100, 0, 100});
     add.perform();
@@ -26,8 +27,8 @@ TEST_CASE("A note undo action still finds its note after the track is removed an
 TEST_CASE("MultiNoteModifyAction edits notes through their clip after the tracks are reordered", "[undo][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(1)).getId();
     seq.addNote(id, {60, 100, 0, 100});
     seq.reorderTracks({1, 0});
@@ -39,7 +40,7 @@ TEST_CASE("MultiNoteModifyAction edits notes through their clip after the tracks
 TEST_CASE("Undoing an edit that grew the clip puts back the clip's range", "[undo][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     seq.addNote(id, {60, 100, 0, 100});
     NoteModifyAction modify(&seq, id, 0, {60, 100, 2000, 100});
@@ -91,7 +92,7 @@ TEST_CASE("Undoing a note delete puts the note back into a clip that starts late
 TEST_CASE("A clip add comes back with the same id on redo", "[undo][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     ClipAddAction add(&seq, seq.getTrack(0).getId(), MidiClip{3840, 0, 0, {}});
     add.perform();
     const auto id = add.getClipId();

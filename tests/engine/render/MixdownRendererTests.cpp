@@ -135,7 +135,7 @@ RenderedAudio renderAll(MixdownRenderer& renderer, int blockSize)
 std::pair<PlaybackSnapshot, TrackId> makeSingleNoteSnapshot(int startTick, int length)
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackOutputDestination(0, MidiTrack::OutputDestination::Plugin);
     seq.addNote(clipOf(seq, 0), {60, 100, startTick, length});
     const TrackId target = seq.getTrack(0).getId();
@@ -180,8 +180,8 @@ TEST_CASE("the outputs of sources are summed", "[mixdown]")
 {
     constexpr int blockSize = 512;
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     for (int track = 0; track < 2; ++track)
     {
         seq.setTrackOutputDestination(track, MidiTrack::OutputDestination::Plugin);
@@ -219,8 +219,8 @@ TEST_CASE("sources with different latencies are aligned to the timeline", "[mixd
 {
     constexpr int blockSize = 512;
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     for (int track = 0; track < 2; ++track)
     {
         seq.setTrackOutputDestination(track, MidiTrack::OutputDestination::Plugin);
@@ -260,7 +260,7 @@ TEST_CASE("a source that never falls silent stops ten seconds after the end", "[
 {
     constexpr int blockSize = 512;
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackOutputDestination(0, MidiTrack::OutputDestination::Plugin);
     const auto rendered = PlaybackSnapshot::build(seq);
     const TrackId target = seq.getTrack(0).getId();
@@ -293,8 +293,8 @@ TEST_CASE("each source hears the position of its own events", "[mixdown]")
 {
     constexpr int blockSize = 480;
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const TrackId firstTarget = seq.getTrack(0).getId();
     const TrackId secondTarget = seq.getTrack(1).getId();
     const auto rendered = PlaybackSnapshot::build(seq);

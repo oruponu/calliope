@@ -26,7 +26,7 @@ TEST_CASE("replacing events is undone and redone", "[undo][controller]")
     const Events before{p(0, 0), other(240)};
     const Events after{p(0, 0), p(480, 64), other(240)};
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.addTrack(trackWith(before))).getId();
     ReplaceEventsAction action(&seq, id, after);
 
@@ -57,7 +57,7 @@ TEST_CASE("undo brings back the points a move deleted", "[undo][controller]")
 TEST_CASE("ReplaceEventsAction replaces a clip's events and puts them back", "[undo][controller]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     const std::vector<MidiEvent> after{{.tick = 0, .data1 = 7, .data2 = 90}};
     ReplaceEventsAction action(&seq, id, after);
@@ -70,7 +70,7 @@ TEST_CASE("ReplaceEventsAction replaces a clip's events and puts them back", "[u
 TEST_CASE("Undoing an event edit that grew the clip puts back the clip's range", "[undo][controller]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     ReplaceEventsAction action(&seq, id, {{.tick = 4000, .data1 = 7, .data2 = 90}});
     action.perform();

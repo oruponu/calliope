@@ -1,6 +1,7 @@
 #include "model/MidiSequence.h"
 #include "model/clip/MidiClip.h"
 #include "support/MidiNoteTestHelpers.h"
+#include "support/TrackContentTestHelpers.h"
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
 
@@ -49,7 +50,7 @@ TEST_CASE("A default MidiClip is empty and has no id", "[model][clip]")
 TEST_CASE("withRange and withContent keep the clip's id", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto& clip = seq.getTrack(0).getClips()[0];
     const auto ranged = clip.withRange(1920, 3840, 480);
     CHECK(ranged.getId() == clip.getId());

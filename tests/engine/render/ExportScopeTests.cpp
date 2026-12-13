@@ -35,8 +35,8 @@ TEST_CASE("only tracks that output to a loaded plugin are rendered", "[export-sc
 TEST_CASE("a track routed to another track's plugin is rendered with it", "[export-scope]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const TrackId pluginTrack = seq.getTrack(0).getId();
     const TrackId routedTrack = seq.getTrack(1).getId();
     seq.setTrackOutputDestination(0, MidiTrack::OutputDestination::Plugin);
@@ -55,8 +55,8 @@ TEST_CASE("a track routed to another track's plugin is rendered with it", "[expo
 TEST_CASE("empty tracks are not counted as left out", "[export-scope]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
 
     const auto scope = makeExportScope(PlaybackSnapshot::build(seq), [](TrackId) { return false; });
 

@@ -3,7 +3,6 @@
 #include "support/MidiEventTestHelpers.h"
 #include "support/MidiFileTestHelpers.h"
 #include "support/MidiNoteTestHelpers.h"
-#include "support/OnlyClip.h"
 #include "support/SysExEventStringMaker.h"
 #include "support/TempoStringMaker.h"
 #include "support/TimeSignatureStringMaker.h"
@@ -79,8 +78,7 @@ TEST_CASE("a format 0 file puts its sysex on a SysEx track first", "[io][midifil
     CHECK(loaded->tracks[0].getName() == "SysEx");
     CHECK(loaded->tracks[0].getChannel() == 1);
     CHECK(loaded->tracks[0].getSysExEvents() == std::vector<SysExEvent>{{0, gsReset}});
-    CHECK(notesOf(loaded->tracks[0]).empty());
-    CHECK(eventsOf(loaded->tracks[0]).empty());
+    CHECK(loaded->tracks[0].getClips().empty());
     CHECK(loaded->tracks[1].getName() == "Ch.1");
     CHECK(notesOf(loaded->tracks[1]) == std::vector<MidiNote>{{60, 90, 0, 480}});
     CHECK(loaded->tracks[2].getName() == "Ch.10");
@@ -312,7 +310,7 @@ TEST_CASE("a track with only meta events stays a track", "[io][midifile][meta]")
     CHECK(loaded->tracks[0].getMetaEvents() == std::vector<MetaEvent>{{0, 0x05, {'l', 'a'}}});
 }
 
-TEST_CASE("A track with only meta events loads with one empty clip", "[io][midifile][clip]")
+TEST_CASE("A track with only meta events loads with no clip", "[io][midifile][clip]")
 {
     juce::MidiMessageSequence conductor;
     juce::MidiMessageSequence events;
@@ -326,8 +324,7 @@ TEST_CASE("A track with only meta events loads with one empty clip", "[io][midif
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    REQUIRE(loaded->tracks[0].getClips().size() == 1);
-    CHECK(onlyClip(loaded->tracks[0]).getContent() == ClipContent{});
+    CHECK(loaded->tracks[0].getClips().empty());
 }
 
 TEST_CASE("a format 1 track keeps its sysex in file order", "[io][midifile][sysex]")
@@ -476,11 +473,11 @@ TEST_CASE("format 1 tracks after the first are loaded even when empty", "[io][mi
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 3);
     CHECK(loaded->tracks[0].getName() == "Empty");
-    CHECK(notesOf(loaded->tracks[0]).empty());
+    CHECK(loaded->tracks[0].getClips().empty());
     CHECK(loaded->tracks[1].getChannel() == 2);
     CHECK(notesOf(loaded->tracks[1]) == std::vector<MidiNote>{{60, 100, 0, 480}});
     CHECK(loaded->tracks[2].getName().empty());
-    CHECK(notesOf(loaded->tracks[2]).empty());
+    CHECK(loaded->tracks[2].getClips().empty());
 }
 
 TEST_CASE("a channel prefix sets the channel of a track without channel events", "[io][midifile]")

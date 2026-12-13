@@ -18,7 +18,7 @@ void addNamedTracks(MidiSequence& seq, const std::vector<std::string>& names)
 {
     for (const auto& name : names)
     {
-        seq.addTrack();
+        seq.addTrack(TrackContentTest::trackWithEmptyClip());
         seq.setTrackName(seq.getNumTracks() - 1, name);
     }
 }
@@ -27,7 +27,7 @@ void addNamedTracks(MidiSequence& seq, const std::vector<std::string>& names)
 TEST_CASE("a track copy keeps the notes and the channel", "[model][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackChannel(0, 10);
     seq.addNote(clipOf(seq, 0), {36, 100, 0, 240});
     seq.addNote(clipOf(seq, 0), {38, 90, 480, 240});
@@ -68,14 +68,14 @@ TEST_CASE("a name ending in a word gets a number appended", "[model][track]")
 TEST_CASE("a copy of an unnamed track stays unnamed", "[model][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     CHECK(TrackDuplication::makeCopy(seq, 0).getName().empty());
 }
 
 TEST_CASE("a copy of a track with a plugin plays through the original's plugin", "[model][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackPluginAssignment(0, std::make_shared<const PluginAssignment>());
     seq.setTrackOutputDestination(0, MidiTrack::OutputDestination::Plugin);
 
@@ -88,8 +88,8 @@ TEST_CASE("a copy of a track with a plugin plays through the original's plugin",
 TEST_CASE("a copy of a track with a plugin routed elsewhere keeps its route target", "[model][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const TrackId target = seq.getTrack(0).getId();
     seq.setTrackPluginAssignment(1, std::make_shared<const PluginAssignment>());
     seq.setTrackRouteTarget(1, target);
@@ -103,8 +103,8 @@ TEST_CASE("a copy of a track with a plugin routed elsewhere keeps its route targ
 TEST_CASE("a copy of a routed track keeps its route target", "[model][track]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const TrackId target = seq.getTrack(0).getId();
     seq.setTrackRouteTarget(1, target);
     seq.setTrackOutputDestination(1, MidiTrack::OutputDestination::Plugin);

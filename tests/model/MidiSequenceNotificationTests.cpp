@@ -33,7 +33,7 @@ TEST_CASE("adding, inserting and removing tracks each notify tracksChanged once"
     MidiSequence seq;
     seq.addListener(&listener);
 
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const MidiTrack saved = seq.getTrack(0);
     seq.removeTrack(0);
     seq.insertTrack(0, saved);
@@ -45,8 +45,8 @@ TEST_CASE("each track property setter notifies tracksChanged once", "[model][not
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
-    const TrackId other = seq.addTrack().getId();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    const TrackId other = seq.addTrack(TrackContentTest::trackWithEmptyClip()).getId();
     seq.addListener(&listener);
 
     seq.setTrackMuted(0, true);
@@ -69,7 +69,7 @@ TEST_CASE("track property setters given the current value do not notify", "[mode
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
     const MidiTrack track = seq.getTrack(0);
 
@@ -88,8 +88,8 @@ TEST_CASE("note edits notify notesChanged with the track index", "[model][notifi
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     seq.addNote(clipOf(seq, 1), note);
@@ -134,7 +134,7 @@ TEST_CASE("a batch holds notifications until it ends", "[model][notification]")
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     {
@@ -151,7 +151,7 @@ TEST_CASE("a batch notifies each kind once in a fixed order", "[model][notificat
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     {
@@ -171,8 +171,8 @@ TEST_CASE("a batch that changes notes in one track passes that track's index", "
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     {
@@ -188,8 +188,8 @@ TEST_CASE("a batch that changes notes in two tracks passes -1", "[model][notific
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     {
@@ -205,8 +205,8 @@ TEST_CASE("a batch that changes notes and removes a track passes -1", "[model][n
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     {
@@ -222,7 +222,7 @@ TEST_CASE("nested batches notify only when the outermost batch ends", "[model][n
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     {
@@ -257,7 +257,7 @@ TEST_CASE("replacing contents inside a batch notifies only sequenceReset", "[mod
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     {
@@ -273,13 +273,13 @@ TEST_CASE("replacing contents inside a batch notifies only sequenceReset", "[mod
 TEST_CASE("replacing contents renumbers route targets and drops unknown ones", "[model][sequence]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
 
     MidiSequence source;
-    source.addTrack();
-    source.addTrack();
-    source.addTrack();
+    source.addTrack(TrackContentTest::trackWithEmptyClip());
+    source.addTrack(TrackContentTest::trackWithEmptyClip());
+    source.addTrack(TrackContentTest::trackWithEmptyClip());
     source.setTrackRouteTarget(0, source.getTrack(1).getId());
     source.setTrackRouteTarget(1, source.getTrack(2).getId());
 
@@ -296,8 +296,8 @@ TEST_CASE("inserting and removing an event each notify notesChanged for its trac
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     seq.insertEvent(clipOf(seq, 1), 0, {.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 7, .data2 = 100});
@@ -311,8 +311,8 @@ TEST_CASE("setting events notifies notesChanged for the track", "[model][notific
 {
     RecordingListener listener;
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.addListener(&listener);
 
     seq.setEvents(clipOf(seq, 1), {{.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 7, .data2 = 100}});

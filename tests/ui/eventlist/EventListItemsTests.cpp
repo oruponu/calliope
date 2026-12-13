@@ -522,7 +522,7 @@ TEST_CASE("a point drag on another track leaves the active track's events as the
 TEST_CASE("hold points the drag shows that are not sent are not listed", "[ui][event-list]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(trackWith({}));
     NoteDragPreview preview{.dragging = true};
     preview.draggedEvents = DraggedEvents{0,
                                           {{MidiEvent::Type::ControlChange, 0, 11, 50, true},

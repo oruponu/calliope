@@ -76,13 +76,13 @@ TEST_CASE("A clip made by a time edit keeps its id through undo and redo", "[und
     ReplaceTimedContentsAction action(&seq, before, after);
 
     action.perform();
-    REQUIRE(seq.getTrack(0).getClips().size() == 2);
-    const auto id = seq.getTrack(0).getClips()[1].getId();
+    REQUIRE(seq.getTrack(0).getClips().size() == 1);
+    const auto id = seq.getTrack(0).getClips()[0].getId();
     action.undo();
-    CHECK(seq.getTrack(0).getClips().size() == 1);
+    CHECK(seq.getTrack(0).getClips().empty());
     action.perform();
-    REQUIRE(seq.getTrack(0).getClips().size() == 2);
-    CHECK(seq.getTrack(0).getClips()[1].getId() == id);
+    REQUIRE(seq.getTrack(0).getClips().size() == 1);
+    CHECK(seq.getTrack(0).getClips()[0].getId() == id);
 }
 
 TEST_CASE("A clip split through a line by Insert Silence keeps its front part before the start", "[undo][time]")

@@ -67,6 +67,5 @@ TEST_CASE("A track without clips has no active clip", "[session][clip]")
 {
     MidiSequence sequence;
     sequence.addTrack();
-    sequence.removeClip(sequence.getTrack(0).getClips()[0].getId());
     CHECK(ActiveClips{}.resolve(sequence, 0, 0) == ClipId{});
 }

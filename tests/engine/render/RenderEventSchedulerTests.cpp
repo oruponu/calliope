@@ -123,8 +123,8 @@ TEST_CASE("a note still sounding at the end is released at the end", "[render-sc
 TEST_CASE("sustain and sostenuto are released at the end for each target and channel", "[render-scheduler]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const TrackId target = seq.getTrack(0).getId();
     seq.setTrackOutputDestination(0, MidiTrack::OutputDestination::Plugin);
     seq.setTrackOutputDestination(1, MidiTrack::OutputDestination::Plugin);
@@ -193,7 +193,7 @@ TEST_CASE("an event at the boundary is left for the next take", "[render-schedul
 TEST_CASE("the scheduler finishes once the end events are taken", "[render-scheduler]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto rendered = PlaybackSnapshot::build(seq);
     RenderEventScheduler scheduler(rendered, 0, 960, 48000.0);
 

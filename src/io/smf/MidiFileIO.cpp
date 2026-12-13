@@ -628,6 +628,8 @@ std::optional<SequenceContents> MidiFileIO::load(const juce::File& file)
     for (size_t i = 0; i < contents.tracks.size(); ++i)
     {
         auto& content = trackContents[i];
+        if (content.notes.empty() && content.events.empty())
+            continue;
         content.events = convertStepsToPoints(content.events);
         contents.tracks[i].addClip(MidiClip{0, 0, 0, std::move(content)});
     }

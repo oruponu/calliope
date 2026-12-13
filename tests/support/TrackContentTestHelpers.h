@@ -19,6 +19,11 @@ inline MidiTrack trackWith(std::vector<MidiNote> notes, std::vector<MidiEvent> e
     return track;
 }
 
+inline MidiTrack trackWithEmptyClip()
+{
+    return trackWith({});
+}
+
 inline ClipId clipOf(const MidiSequence& sequence, int trackIndex)
 {
     return onlyClip(sequence.getTrack(trackIndex)).getId();

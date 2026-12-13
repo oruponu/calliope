@@ -5,7 +5,6 @@
 #include "support/MidiEventTestHelpers.h"
 #include "support/MidiFileTestHelpers.h"
 #include "support/MidiNoteTestHelpers.h"
-#include "support/OnlyClip.h"
 #include "support/SysExEventStringMaker.h"
 #include "support/TimeSignatureStringMaker.h"
 #include "support/TrackContentTestHelpers.h"
@@ -113,7 +112,7 @@ TEST_CASE("sysex keeps its bytes, position and order", "[io][midifile][sysex]")
           std::vector<SysExEvent>{{0, gsReset}, {0, parameterChange}, {960, xgReset}});
 }
 
-TEST_CASE("A track with only sysex loads with one empty clip and keeps its sysex", "[io][midifile][sysex][clip]")
+TEST_CASE("A track with only sysex loads with no clip and keeps its sysex", "[io][midifile][sysex][clip]")
 {
     MidiSequence seq;
     MidiTrack track;
@@ -124,8 +123,7 @@ TEST_CASE("A track with only sysex loads with one empty clip and keeps its sysex
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    REQUIRE(loaded->tracks[0].getClips().size() == 1);
-    CHECK(onlyClip(loaded->tracks[0]).getContent() == ClipContent{});
+    CHECK(loaded->tracks[0].getClips().empty());
     CHECK(loaded->tracks[0].getSysExEvents() == std::vector<SysExEvent>{{480, gsReset}});
 }
 
@@ -450,13 +448,13 @@ TEST_CASE("tracks without notes or events keep their order, names and channels",
     REQUIRE(loaded->tracks.size() == 3);
     CHECK(loaded->tracks[0].getName() == "Strings");
     CHECK(loaded->tracks[0].getChannel() == 5);
-    CHECK(notesOf(loaded->tracks[0]).empty());
+    CHECK(loaded->tracks[0].getClips().empty());
     CHECK(loaded->tracks[1].getName() == "Piano");
     CHECK(loaded->tracks[1].getChannel() == 2);
     CHECK(notesOf(loaded->tracks[1]) == std::vector<MidiNote>{{60, 100, 0, 480}});
     CHECK(loaded->tracks[2].getName().empty());
     CHECK(loaded->tracks[2].getChannel() == 16);
-    CHECK(notesOf(loaded->tracks[2]).empty());
+    CHECK(loaded->tracks[2].getClips().empty());
 }
 
 TEST_CASE("the resolution is kept", "[io][midifile]")
@@ -548,8 +546,7 @@ TEST_CASE("a sequence without tracks loads as one empty track", "[io][midifile]"
 
     REQUIRE(loaded);
     REQUIRE(loaded->tracks.size() == 1);
-    CHECK(notesOf(loaded->tracks[0]).empty());
-    CHECK(eventsOf(loaded->tracks[0]).empty());
+    CHECK(loaded->tracks[0].getClips().empty());
 }
 
 TEST_CASE("saving to a file that cannot be written fails", "[io][midifile]")

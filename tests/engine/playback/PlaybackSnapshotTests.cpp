@@ -116,8 +116,8 @@ TEST_CASE("mute wins over solo on the same track", "[engine][snapshot]")
 TEST_CASE("without solo only muted tracks are inaudible", "[engine][snapshot]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackMuted(1, true);
     CHECK(isTrackAudible(seq, 0));
     CHECK_FALSE(isTrackAudible(seq, 1));
@@ -126,9 +126,9 @@ TEST_CASE("without solo only muted tracks are inaudible", "[engine][snapshot]")
 TEST_CASE("with solo only unmuted solo tracks are audible", "[engine][snapshot]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackSolo(1, true);
     seq.setTrackSolo(2, true);
     seq.setTrackMuted(2, true);
@@ -157,8 +157,8 @@ TEST_CASE("contexts list every audible track including ones without events", "[e
 TEST_CASE("routeTarget carries the id of an existing target track", "[engine][snapshot]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackRouteTarget(0, seq.getTrack(1).getId());
     seq.addNote(clipOf(seq, 0), {60, 100, 0, 480});
 
@@ -170,8 +170,8 @@ TEST_CASE("routeTarget carries the id of an existing target track", "[engine][sn
 TEST_CASE("routeTarget falls back to own track when the target was removed", "[engine][snapshot]")
 {
     MidiSequence seq;
-    seq.addTrack();
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackRouteTarget(0, seq.getTrack(1).getId());
     seq.removeTrack(1);
     seq.addNote(clipOf(seq, 0), {60, 100, 0, 480});
@@ -184,7 +184,7 @@ TEST_CASE("routeTarget falls back to own track when the target was removed", "[e
 TEST_CASE("getTempoAt returns last change at or before tick", "[engine][snapshot]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTempoChanges({{0, 120.0}, {960, 140.0}});
 
     const auto snap = PlaybackSnapshot::build(seq);
@@ -331,7 +331,7 @@ TEST_CASE("recorded notes on a muted track are not played", "[engine][snapshot]"
 TEST_CASE("recorded notes for a track that is gone are not played", "[engine][snapshot]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const Take take{{TrackId{999}, {{{64, 90, 240, 240}}, {}}}};
 
     CHECK(PlaybackSnapshot::build(seq, &take).notes.empty());

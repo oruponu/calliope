@@ -11,7 +11,7 @@ using TrackContentTest::notesOf;
 TEST_CASE("a saved project file opens with the same contents", "[io][projectfile]")
 {
     MidiSequence seq;
-    seq.addTrack();
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
     seq.setTrackName(0, "Piano");
     seq.addNote(clipOf(seq, 0), {60, 100, 0, 480});
     juce::TemporaryFile temp(".calliope");
