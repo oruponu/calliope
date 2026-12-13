@@ -28,7 +28,7 @@ public:
     ActiveClipLinks& operator=(const ActiveClipLinks&) = delete;
 
     void activeTrackChanged();
-    // Makes the clip the active track's active clip.
+    // Makes the clip its track's active clip, which the piano roll shows once that track is active.
     void requestActiveClip(ClipId clip);
     // Makes the active track's recorded clip its active clip, so the recorded notes stay editable.
     void recordedClipsAdded(const std::map<TrackId, ClipId>& addedClips);

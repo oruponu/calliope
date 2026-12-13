@@ -2,12 +2,15 @@
 #include "engine/playback/PlaybackSnapshot.h"
 #include "model/clip/ClipFlattening.h"
 #include "model/grid/TimelineGrid.h"
+#include "ui/arrangement/ClipSelection.h"
+#include "ui/arrangement/LaneClipHits.h"
 #include "ui/arrangement/LaneOverview.h"
 #include "ui/pianoroll/GridLineColours.h"
 #include "ui/theme/Theme.h"
 #include "ui/theme/TrackColours.h"
 #include "ui/tracklist/TrackRowMetrics.h"
 #include <algorithm>
+#include <utility>
 
 ArrangementLanes::ArrangementLanes(const TimelineGeometry& geometryRef, const DisplayedTimeline& displayedTimelineRef)
     : geometry(geometryRef), displayedTimeline(displayedTimelineRef)
@@ -28,6 +31,7 @@ void ArrangementLanes::setSequence(MidiSequence* seq)
     sequence = seq;
     if (sequence != nullptr)
         sequence->addListener(this);
+    forgetAllClips();
     updateHeight();
     repaint();
 }
@@ -68,6 +72,16 @@ void ArrangementLanes::setActiveClip(ClipId clip)
     repaint();
 }
 
+const std::set<ClipId>& ArrangementLanes::getSelectedClips() const
+{
+    return selectedClips;
+}
+
+void ArrangementLanes::clearClipSelection()
+{
+    setSelectedClips({});
+}
+
 int ArrangementLanes::laneX(int tick) const
 {
     return geometry.tickToX(tick) - geometry.timelineStartX();
@@ -90,7 +104,40 @@ void ArrangementLanes::mouseDown(const juce::MouseEvent& e)
     if (e.getNumberOfClicks() > 1 || !onRowPressed)
         return;
 
+    const auto clip = clipAt(sequence->getTrack(row), laneXToTick(e.x));
+    const bool commandDown = e.mods.isCommandDown();
+    if (clip && commandDown)
+    {
+        const auto press = pressClip(selectedClips, *clip, true);
+        setSelectedClips(press.selected);
+        if (onClipCommandPressed)
+            onClipCommandPressed(row, press.activates);
+        if (press.activates && onActiveClipRequested)
+            onActiveClipRequested(*clip);
+        return;
+    }
+
+    if (clip && !e.mods.isShiftDown())
+    {
+        const auto press = pressClip(selectedClips, *clip, false);
+        setSelectedClips(press.selected);
+        pressedClip = clip;
+        selectClipAloneOnRelease = press.selectAloneOnRelease;
+        onRowPressed(row, e.mods);
+        if (onActiveClipRequested)
+            onActiveClipRequested(*clip);
+        return;
+    }
+
+    if (!commandDown && !e.mods.isShiftDown())
+        setSelectedClips({});
     onRowPressed(row, e.mods);
+}
+
+void ArrangementLanes::mouseDrag(const juce::MouseEvent& e)
+{
+    if (e.mouseWasDraggedSinceMouseDown())
+        selectClipAloneOnRelease = false;
 }
 
 void ArrangementLanes::mouseDoubleClick(const juce::MouseEvent& e)
@@ -105,6 +152,9 @@ void ArrangementLanes::mouseDoubleClick(const juce::MouseEvent& e)
 
 void ArrangementLanes::mouseUp(const juce::MouseEvent&)
 {
+    const auto pressed = std::exchange(pressedClip, std::nullopt);
+    if (std::exchange(selectClipAloneOnRelease, false) && pressed)
+        setSelectedClips({*pressed});
     if (onRowReleased)
         onRowReleased();
 }
@@ -125,6 +175,7 @@ void ArrangementLanes::paint(juce::Graphics& g)
 
 void ArrangementLanes::notesChanged(int trackIndex)
 {
+    forgetGoneClips();
     if (trackIndex < 0)
     {
         repaint();
@@ -135,6 +186,7 @@ void ArrangementLanes::notesChanged(int trackIndex)
 
 void ArrangementLanes::tracksChanged()
 {
+    forgetGoneClips();
     updateHeight();
     repaint();
 }
@@ -151,6 +203,7 @@ void ArrangementLanes::timelineMetadataChanged()
 
 void ArrangementLanes::sequenceReset()
 {
+    forgetAllClips();
     updateHeight();
     repaint();
 }
@@ -158,6 +211,34 @@ void ArrangementLanes::sequenceReset()
 int ArrangementLanes::laneXToTick(int x) const
 {
     return geometry.xToTick(x + geometry.timelineStartX());
+}
+
+void ArrangementLanes::setSelectedClips(const std::set<ClipId>& clips)
+{
+    if (clips == selectedClips)
+        return;
+    const bool tookIn = std::ranges::any_of(clips, [this](ClipId clip) { return !selectedClips.contains(clip); });
+    selectedClips = clips;
+    repaint();
+    if (tookIn && onClipSelectionTaken)
+        onClipSelectionTaken();
+}
+
+void ArrangementLanes::forgetGoneClips()
+{
+    setSelectedClips(existingClips(*sequence, selectedClips));
+    if (pressedClip && !sequence->locate(*pressedClip))
+    {
+        pressedClip.reset();
+        selectClipAloneOnRelease = false;
+    }
+}
+
+void ArrangementLanes::forgetAllClips()
+{
+    setSelectedClips({});
+    pressedClip.reset();
+    selectClipAloneOnRelease = false;
 }
 
 int ArrangementLanes::playheadX() const

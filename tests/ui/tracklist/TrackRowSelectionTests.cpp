@@ -60,3 +60,13 @@ TEST_CASE("a shift double-click keeps the range it selected", "[ui][tracklist]")
 {
     CHECK(doubleClickTrackRow({{1}, 1, 1}, 3, false, true) == TrackRowSelection{{1, 2, 3}, 3, 3});
 }
+
+TEST_CASE("addTrackRow adds the row and makes it active", "[ui][tracklist]")
+{
+    CHECK(addTrackRow({{1}, 1, 1}, 3) == TrackRowSelection{{1, 3}, 3, 3});
+}
+
+TEST_CASE("addTrackRow on a selected row only moves the active row", "[ui][tracklist]")
+{
+    CHECK(addTrackRow({{1, 3}, 3, 3}, 1) == TrackRowSelection{{1, 3}, 1, 1});
+}

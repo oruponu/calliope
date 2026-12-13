@@ -38,6 +38,8 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/session/ActiveClips.cpp
     ${PROJECT_SOURCE_DIR}/src/session/EditableNotes.cpp
     ${PROJECT_SOURCE_DIR}/src/session/LayeredNoteEdits.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/arrangement/ClipSelection.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/arrangement/LaneClipHits.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/arrangement/LaneOverview.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/eventlist/EditableRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/eventlist/EventListItems.cpp
@@ -171,6 +173,8 @@ target_sources(CalliopeTests PRIVATE
     session/ActiveClipsTests.cpp
     session/EditableNotesTests.cpp
     session/LayeredNoteEditsTests.cpp
+    ui/arrangement/ClipSelectionTests.cpp
+    ui/arrangement/LaneClipHitsTests.cpp
     ui/arrangement/LaneOverviewTests.cpp
     ui/eventlist/EditableRowsTests.cpp
     ui/eventlist/EventListItemsTests.cpp

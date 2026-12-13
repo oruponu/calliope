@@ -31,10 +31,7 @@ void ActiveClipLinks::activeTrackChanged()
 
 void ActiveClipLinks::requestActiveClip(ClipId clip)
 {
-    const int index = activeTrackIndex();
-    if (index < 0 || index >= sequence.getNumTracks())
-        return;
-    clips.remember(sequence.getTrack(index).getId(), clip);
+    clips.remember(sequence, clip);
     update();
 }
 

@@ -6,6 +6,7 @@
 #include "ui/pianoroll/TimelineGeometry.h"
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <optional>
 #include <set>
 
 class ArrangementLanes : public juce::Component, private MidiSequence::Listener
@@ -19,6 +20,8 @@ public:
     void setPlayheadTick(double tick);
     void setLoopRegion(bool enabled, int startTick, int endTick);
     void setActiveClip(ClipId clip);
+    const std::set<ClipId>& getSelectedClips() const;
+    void clearClipSelection();
     // The x of the tick in the lanes, whose left edge is the timeline's start.
     int laneX(int tick) const;
 
@@ -26,9 +29,15 @@ public:
     std::function<void()> onRowReleased;
     std::function<void()> onOtherPress;
     std::function<void(int row, int tick)> onRowDoubleClicked;
+    std::function<void(ClipId clip)> onActiveClipRequested;
+    // A command press on a clip changed the clip selection; added tells whether it took the clip in.
+    std::function<void(int row, bool added)> onClipCommandPressed;
+    // Called when the clip selection takes in a clip, so that the strips can drop theirs.
+    std::function<void()> onClipSelectionTaken;
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override;
     void mouseDoubleClick(const juce::MouseEvent& e) override;
 
@@ -40,6 +49,10 @@ private:
     void sequenceReset() override;
 
     int laneXToTick(int x) const;
+    void setSelectedClips(const std::set<ClipId>& clips);
+    // Drops the clips the sequence no longer has, here and in a press still held.
+    void forgetGoneClips();
+    void forgetAllClips();
     int playheadX() const;
     void updateHeight();
     void drawRows(juce::Graphics& g, juce::Rectangle<int> clip);
@@ -55,6 +68,8 @@ private:
     std::set<int> selectedTrackIndices = {0};
     ClipId activeClip{};
     std::set<ClipId> selectedClips;
+    std::optional<ClipId> pressedClip;
+    bool selectClipAloneOnRelease = false;
     double playheadTick = 0.0;
     bool loopEnabled = false;
     int loopStartTick = 0;

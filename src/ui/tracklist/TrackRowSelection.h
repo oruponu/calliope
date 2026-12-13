@@ -20,5 +20,8 @@ struct TrackRowPress
 
 TrackRowPress pressTrackRow(const TrackRowSelection& current, int row, bool commandDown, bool shiftDown);
 
+// Adds the row to the selection and makes it the active row and the anchor.
+TrackRowSelection addTrackRow(const TrackRowSelection& current, int row);
+
 TrackRowSelection doubleClickTrackRow(const TrackRowSelection& beforeFirstPress, int row, bool commandDown,
                                       bool shiftDown);

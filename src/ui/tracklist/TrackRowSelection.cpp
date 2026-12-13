@@ -55,3 +55,10 @@ TrackRowSelection doubleClickTrackRow(const TrackRowSelection& beforeFirstPress,
         return {pressed.selected, row, row};
     return {{row}, row, row};
 }
+
+TrackRowSelection addTrackRow(const TrackRowSelection& current, int row)
+{
+    auto selected = current.selected;
+    selected.insert(row);
+    return {selected, row, row};
+}

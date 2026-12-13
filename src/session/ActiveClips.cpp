@@ -15,9 +15,10 @@ std::int64_t distanceTo(const MidiClip& clip, int playheadTick)
 }
 } // namespace
 
-void ActiveClips::remember(TrackId track, ClipId clip)
+void ActiveClips::remember(const MidiSequence& sequence, ClipId clip)
 {
-    remembered[track] = clip;
+    if (const auto location = sequence.locate(clip))
+        remembered[sequence.getTrack(location->trackIndex).getId()] = clip;
 }
 
 ClipId ActiveClips::resolve(const MidiSequence& sequence, int trackIndex, int playheadTick)

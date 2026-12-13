@@ -67,6 +67,20 @@ ArrangementPanel::ArrangementPanel(UndoHistory& undoHistoryRef, EditClipboard& c
         trackList.pressRow(row, mods);
     };
     lanes.onOtherPress = [this] { pendingDoubleClick.reset(); };
+    lanes.onClipCommandPressed = [this](int row, bool added)
+    {
+        pendingDoubleClick = PendingDoubleClick{row, trackList.getRowSelection(), true, false};
+        strips.clearSelection();
+        if (added)
+            trackList.applyRowSelection(addTrackRow(trackList.getRowSelection(), row));
+    };
+    lanes.onClipSelectionTaken = [this] { strips.clearSelection(); };
+    lanes.onActiveClipRequested = [this](ClipId clip)
+    {
+        if (onActiveClipRequested)
+            onActiveClipRequested(clip);
+    };
+    strips.onSelectionTaken = [this] { lanes.clearClipSelection(); };
     lanes.onRowDoubleClicked = [this](int row, int tick)
     {
         auto before = trackList.getRowSelection();
