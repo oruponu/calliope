@@ -2,6 +2,7 @@
 
 #include "model/MidiSequence.h"
 #include "model/clip/ClipId.h"
+#include "ui/arrangement/ClipBand.h"
 #include "ui/pianoroll/DisplayedTimeline.h"
 #include "ui/pianoroll/TimelineGeometry.h"
 #include <functional>
@@ -60,6 +61,7 @@ private:
     void drawClips(juce::Graphics& g, juce::Rectangle<int> clip);
     void drawLoopRegion(juce::Graphics& g, juce::Rectangle<int> clip);
     void drawPlayhead(juce::Graphics& g, juce::Rectangle<int> clip);
+    void drawBand(juce::Graphics& g);
 
     const TimelineGeometry& geometry;
     const DisplayedTimeline& displayedTimeline;
@@ -70,6 +72,7 @@ private:
     std::set<ClipId> selectedClips;
     std::optional<ClipId> pressedClip;
     bool selectClipAloneOnRelease = false;
+    std::optional<ClipBand> band;
     double playheadTick = 0.0;
     bool loopEnabled = false;
     int loopStartTick = 0;

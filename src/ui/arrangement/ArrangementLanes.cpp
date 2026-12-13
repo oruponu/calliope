@@ -129,15 +129,45 @@ void ArrangementLanes::mouseDown(const juce::MouseEvent& e)
         return;
     }
 
-    if (!commandDown && !e.mods.isShiftDown())
+    if (e.mods.isShiftDown() && !commandDown)
+    {
+        const auto before = selectedClips;
+        onRowPressed(row, e.mods);
+        if (clip)
+        {
+            auto selected = before;
+            selected.insert(*clip);
+            setSelectedClips(selected);
+        }
+        band = ClipBand{e.getPosition(), {}, before};
+        return;
+    }
+
+    if (!commandDown)
+    {
         setSelectedClips({});
+        band = ClipBand{e.getPosition(), {}, {}};
+    }
     onRowPressed(row, e.mods);
 }
 
 void ArrangementLanes::mouseDrag(const juce::MouseEvent& e)
 {
-    if (e.mouseWasDraggedSinceMouseDown())
-        selectClipAloneOnRelease = false;
+    if (!e.mouseWasDraggedSinceMouseDown())
+        return;
+    selectClipAloneOnRelease = false;
+    if (!band || sequence == nullptr)
+        return;
+
+    band->rect = juce::Rectangle<int>(band->start, e.getPosition());
+    constexpr int rowHeight = TrackRowMetrics::trackRowHeight;
+    const auto met =
+        clipsInArea(*sequence, std::max(0, band->rect.getY()) / rowHeight, band->rect.getBottom() / rowHeight,
+                    laneXToTick(band->rect.getX()), laneXToTick(band->rect.getRight()));
+    auto selected = band->base;
+    selected.insert(met.begin(), met.end());
+    setSelectedClips(selected);
+    repaint();
 }
 
 void ArrangementLanes::mouseDoubleClick(const juce::MouseEvent& e)
@@ -152,6 +182,8 @@ void ArrangementLanes::mouseDoubleClick(const juce::MouseEvent& e)
 
 void ArrangementLanes::mouseUp(const juce::MouseEvent&)
 {
+    if (std::exchange(band, std::nullopt))
+        repaint();
     const auto pressed = std::exchange(pressedClip, std::nullopt);
     if (std::exchange(selectClipAloneOnRelease, false) && pressed)
         setSelectedClips({*pressed});
@@ -171,6 +203,7 @@ void ArrangementLanes::paint(juce::Graphics& g)
     drawClips(g, clip);
     drawLoopRegion(g, clip);
     drawPlayhead(g, clip);
+    drawBand(g);
 }
 
 void ArrangementLanes::notesChanged(int trackIndex)
@@ -227,6 +260,8 @@ void ArrangementLanes::setSelectedClips(const std::set<ClipId>& clips)
 void ArrangementLanes::forgetGoneClips()
 {
     setSelectedClips(existingClips(*sequence, selectedClips));
+    if (band)
+        band->base = existingClips(*sequence, band->base);
     if (pressedClip && !sequence->locate(*pressedClip))
     {
         pressedClip.reset();
@@ -239,6 +274,7 @@ void ArrangementLanes::forgetAllClips()
     setSelectedClips({});
     pressedClip.reset();
     selectClipAloneOnRelease = false;
+    band.reset();
 }
 
 int ArrangementLanes::playheadX() const
@@ -384,4 +420,16 @@ void ArrangementLanes::drawPlayhead(juce::Graphics& g, juce::Rectangle<int> clip
         return;
     g.setColour(calliope::theme::text::t1);
     g.drawVerticalLine(x, static_cast<float>(clip.getY()), static_cast<float>(clip.getBottom()));
+}
+
+void ArrangementLanes::drawBand(juce::Graphics& g)
+{
+    using namespace calliope::theme;
+    if (!band || band->rect.isEmpty())
+        return;
+
+    g.setColour(accent::soft);
+    g.fillRect(band->rect);
+    g.setColour(accent::base.withAlpha(0.6f));
+    g.drawRect(band->rect, 1);
 }
