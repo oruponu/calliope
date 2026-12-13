@@ -35,6 +35,7 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/io/smf/MetaText.cpp
     ${PROJECT_SOURCE_DIR}/src/io/smf/MidiFileIO.cpp
     ${PROJECT_SOURCE_DIR}/src/plugin/PluginSyncPlan.cpp
+    ${PROJECT_SOURCE_DIR}/src/session/ActiveClips.cpp
     ${PROJECT_SOURCE_DIR}/src/session/EditableNotes.cpp
     ${PROJECT_SOURCE_DIR}/src/session/LayeredNoteEdits.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/arrangement/LaneOverview.cpp
@@ -57,6 +58,7 @@ target_sources(CalliopeTests PRIVATE
     audio/ClickVoiceTests.cpp
     audio/MetronomeVolumeTests.cpp
     document/AutoSavePolicyTests.cpp
+    edit/clip/ClipPlacementTests.cpp
     edit/controller/ChannelEventEditsTests.cpp
     edit/controller/ControllerPointAddTests.cpp
     edit/controller/ControllerPointClipboardTests.cpp
@@ -166,6 +168,7 @@ target_sources(CalliopeTests PRIVATE
     model/timeline/TimeSignatureChangeListTests.cpp
     plugin/PluginSyncPlanTests.cpp
     plugin/RetiredStateStoreTests.cpp
+    session/ActiveClipsTests.cpp
     session/EditableNotesTests.cpp
     session/LayeredNoteEditsTests.cpp
     ui/arrangement/LaneOverviewTests.cpp

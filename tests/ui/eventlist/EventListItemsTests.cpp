@@ -1,7 +1,7 @@
 #include "engine/recording/HeldTakeNote.h"
 #include "model/clip/MidiClip.h"
-#include "model/track/OnlyClip.h"
 #include "support/NoteRefStringMaker.h"
+#include "support/OnlyClip.h"
 #include "ui/eventlist/EventListItems.h"
 #include <catch2/catch_test_macros.hpp>
 #include <ranges>
@@ -25,6 +25,12 @@ MidiTrack trackWith(std::vector<MidiNote> notes, std::vector<MidiEvent> events =
     MidiTrack track;
     track.addClip(MidiClip{0, 0, 0, {notes, events}});
     return track;
+}
+
+ClipId clipOf(const MidiSequence& seq, int trackIndex)
+{
+    const auto& clips = seq.getTrack(trackIndex).getClips();
+    return clips.empty() ? ClipId{} : clips.front().getId();
 }
 
 NoteRef sequenceNote(const MidiSequence& seq, int trackIndex, int noteIndex)
@@ -80,7 +86,7 @@ TEST_CASE("notes and events are listed by tick", "[ui][event-list]")
 {
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 960, 480}, {62, 100, 0, 480}}, {cc(480, 7, 100)}));
-    const auto items = EventListItems::build(seq, {0}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
     CHECK(ticksOf(items) == std::vector{0, 480, 960});
     CHECK(sourcesOf(items) == std::vector{1, 0, 0});
     CHECK(items[0].kind == EventListItem::Note);
@@ -88,38 +94,32 @@ TEST_CASE("notes and events are listed by tick", "[ui][event-list]")
     CHECK(items[2].noteNumber == 60);
 }
 
-TEST_CASE("rows at the same tick go by track, then notes before events", "[ui][event-list]")
+TEST_CASE("rows at the same tick list notes before events", "[ui][event-list]")
 {
     MidiSequence seq;
-    seq.addTrack(trackWith({}, {cc(0, 7, 100)}));
     seq.addTrack(trackWith({{60, 100, 0, 480}}, {cc(0, 10, 64)}));
-    const auto items = EventListItems::build(seq, {0, 1}, nullptr);
-    CHECK(tracksOf(items) == std::vector{0, 1, 1});
-    CHECK(items[1].kind == EventListItem::Note);
-    CHECK(items[2].kind == EventListItem::ControlChange);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
+    REQUIRE(items.size() == 2);
+    CHECK(items[0].kind == EventListItem::Note);
+    CHECK(items[1].kind == EventListItem::ControlChange);
 }
 
-TEST_CASE("sysex rows come first at their tick on their track", "[ui][event-list][sysex]")
+TEST_CASE("sysex rows come first at their tick", "[ui][event-list][sysex]")
 {
     MidiSequence seq;
-    auto firstTrack = trackWith({{60, 100, 0, 480}}, {cc(0, 7, 100)});
-    firstTrack.addSysEx({0, {0x41}});
-    seq.addTrack(firstTrack);
-    auto secondTrack = trackWith({});
-    secondTrack.addSysEx({0, {0x42}});
-    seq.addTrack(secondTrack);
+    auto track = trackWith({{60, 100, 0, 480}}, {cc(0, 7, 100)});
+    track.addSysEx({0, {0x41}});
+    seq.addTrack(track);
 
-    const auto items = EventListItems::build(seq, {0, 1}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
 
-    REQUIRE(items.size() == 4);
+    REQUIRE(items.size() == 3);
     CHECK(items[0].kind == EventListItem::SysEx);
     CHECK(items[0].trackIndex == 0);
     CHECK(items[0].sourceIndex == 0);
     CHECK(items[0].sysExData == std::vector<std::uint8_t>{0x41});
     CHECK(items[1].kind == EventListItem::Note);
     CHECK(items[2].kind == EventListItem::ControlChange);
-    CHECK(items[3].kind == EventListItem::SysEx);
-    CHECK(items[3].trackIndex == 1);
 }
 
 TEST_CASE("sysex rows are not event rows", "[ui][event-list][sysex]")
@@ -129,7 +129,7 @@ TEST_CASE("sysex rows are not event rows", "[ui][event-list][sysex]")
     track.addSysEx({0, {0x41}});
     seq.addTrack(track);
 
-    const auto items = EventListItems::build(seq, {0}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
 
     CHECK(EventListItems::eventRows(items, 0, {0}) == std::vector{1});
 }
@@ -150,13 +150,13 @@ TEST_CASE("selected sysex rows stay selected after a rebuild", "[ui][event-list]
     track.addSysEx({0, {0x42}});
     seq.addTrack(track);
 
-    const auto before = EventListItems::build(seq, {0}, nullptr);
+    const auto before = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
     MidiSequence rebuiltSeq;
     auto rebuiltTrack = trackWith({{60, 100, 0, 480}});
     rebuiltTrack.addSysEx({0, {0x42}});
     rebuiltTrack.addSysEx({0, {0x41}});
     rebuiltSeq.addTrack(rebuiltTrack);
-    const auto after = EventListItems::build(rebuiltSeq, {0}, nullptr);
+    const auto after = EventListItems::build(rebuiltSeq, 0, clipOf(rebuiltSeq, 0), nullptr);
 
     CHECK(EventListItems::reselectedRows(before, {1}, after) == std::vector{0});
     CHECK(after[0].sysExData == std::vector<std::uint8_t>{0x42});
@@ -170,7 +170,7 @@ TEST_CASE("meta event rows come first at their tick on their track", "[ui][event
     track.addMetaEvent({0, 0x05, {0x61}});
     seq.addTrack(track);
 
-    const auto items = EventListItems::build(seq, {0}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
 
     REQUIRE(items.size() == 4);
     CHECK(items[0].kind == EventListItem::Meta);
@@ -190,7 +190,7 @@ TEST_CASE("song meta events are not listed", "[ui][event-list][meta]")
     MidiSequence seq;
     seq.replaceContents(std::move(contents));
 
-    const auto items = EventListItems::build(seq, {0}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
 
     REQUIRE(items.size() == 1);
     CHECK(items[0].kind == EventListItem::Note);
@@ -203,7 +203,7 @@ TEST_CASE("meta event rows are not event rows and have no controller", "[ui][eve
     track.addMetaEvent({0, 0x05, {0x61}});
     seq.addTrack(track);
 
-    const auto items = EventListItems::build(seq, {0}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
 
     CHECK(EventListItems::eventRows(items, 0, {0}) == std::vector{1});
     CHECK_FALSE(EventListItems::controllerOf(items[0]).has_value());
@@ -217,7 +217,7 @@ TEST_CASE("selected meta event rows stay selected after a rebuild", "[ui][event-
     track.addMetaEvent({0, 0x05, {0x61}});
     track.addMetaEvent({0, 0x05, {0x62}});
     seq.addTrack(track);
-    const auto before = EventListItems::build(seq, {0}, nullptr);
+    const auto before = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
 
     MidiSequence rebuiltSeq;
     auto rebuiltTrack = trackWith({{60, 100, 0, 480}});
@@ -225,19 +225,19 @@ TEST_CASE("selected meta event rows stay selected after a rebuild", "[ui][event-
     rebuiltTrack.addMetaEvent({0, 0x05, {0x61}});
     rebuiltTrack.addMetaEvent({0, 0x05, {0x61}});
     rebuiltSeq.addTrack(rebuiltTrack);
-    const auto after = EventListItems::build(rebuiltSeq, {0}, nullptr);
+    const auto after = EventListItems::build(rebuiltSeq, 0, clipOf(rebuiltSeq, 0), nullptr);
 
     CHECK(EventListItems::reselectedRows(before, {1}, after) == std::vector{2});
     CHECK(after[2].metaData == std::vector<std::uint8_t>{0x61});
 }
 
-TEST_CASE("only the shown tracks in range are listed", "[ui][event-list]")
+TEST_CASE("only the active track in range is listed", "[ui][event-list]")
 {
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 0, 480}}));
     seq.addTrack(trackWith({{62, 100, 0, 480}, {64, 100, 480, 480}}));
-    CHECK(tracksOf(EventListItems::build(seq, {1}, nullptr)) == std::vector{1, 1});
-    CHECK(tracksOf(EventListItems::build(seq, {0, 5}, nullptr)) == std::vector{0});
+    CHECK(tracksOf(EventListItems::build(seq, 1, clipOf(seq, 1), nullptr)) == std::vector{1, 1});
+    CHECK(EventListItems::build(seq, 5, ClipId{}, nullptr).empty());
 }
 
 TEST_CASE("recorded notes and events carry the recording mark", "[ui][event-list]")
@@ -246,7 +246,7 @@ TEST_CASE("recorded notes and events carry the recording mark", "[ui][event-list
     const TrackId id = seq.addTrack(trackWith({{60, 100, 0, 480}})).getId();
     FakeLayer layer;
     layer.take[id] = {{{62, 80, 240, 120}}, {cc(120, 64, 127)}, {7}};
-    const auto items = EventListItems::build(seq, {0}, &layer);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), &layer);
     REQUIRE(items.size() == 3);
     CHECK(ticksOf(items) == std::vector{0, 120, 240});
     CHECK_FALSE(items[0].isRecording);
@@ -262,14 +262,14 @@ TEST_CASE("held notes are not listed", "[ui][event-list]")
     const TrackId id = seq.addTrack().getId();
     FakeLayer layer;
     layer.held = {{id, 64, 70, 480, 9}};
-    CHECK(EventListItems::build(seq, {0}, &layer).empty());
+    CHECK(EventListItems::build(seq, 0, clipOf(seq, 0), &layer).empty());
 }
 
 TEST_CASE("a sequence note row refers to its index on the track", "[ui][event-list]")
 {
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 480, 480}, {62, 100, 0, 480}}));
-    const auto items = EventListItems::build(seq, {0}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
     CHECK(EventListItems::noteRefOf(items[0]) == sequenceNote(seq, 0, 1));
     CHECK(EventListItems::noteRefOf(items[1]) == sequenceNote(seq, 0, 0));
 }
@@ -382,7 +382,7 @@ TEST_CASE("a moved note is listed where the drag shows it", "[ui][event-list]")
     seq.addTrack(trackWith({{60, 100, 0, 480}, {62, 100, 480, 480}, {64, 100, 960, 480}}));
     NoteDragPreview preview{.dragging = true};
     preview.changedNotes[sequenceNote(seq, 0, 0)] = {67, 100, 1200, 480};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     CHECK(ticksOf(items) == std::vector{480, 960, 1200});
     CHECK(sourcesOf(items) == std::vector{1, 2, 0});
     CHECK(items[2].noteNumber == 67);
@@ -394,7 +394,7 @@ TEST_CASE("a resized note shows the drag's start and length", "[ui][event-list]"
     seq.addTrack(trackWith({{60, 100, 0, 480}}));
     NoteDragPreview preview{.dragging = true};
     preview.changedNotes[sequenceNote(seq, 0, 0)] = {60, 100, 240, 240};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     REQUIRE(items.size() == 1);
     CHECK(items[0].tick == 240);
     CHECK(items[0].duration == 240);
@@ -406,7 +406,7 @@ TEST_CASE("a velocity drag changes only the value", "[ui][event-list]")
     seq.addTrack(trackWith({{60, 100, 0, 480}}));
     NoteDragPreview preview{.dragging = true};
     preview.changedNotes[sequenceNote(seq, 0, 0)] = {60, 30, 0, 480};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     REQUIRE(items.size() == 1);
     CHECK(items[0].velocity == 30);
     CHECK(items[0].tick == 0);
@@ -421,7 +421,7 @@ TEST_CASE("a recorded note takes the drag's values", "[ui][event-list]")
     layer.take[id] = {{{62, 80, 240, 120}}, {}, {7}};
     NoteDragPreview preview{.dragging = true};
     preview.changedNotes[{0, ClipId{}, 7, NoteLayer::Recording}] = {62, 80, 720, 120};
-    const auto items = EventListItems::build(seq, {0}, &layer, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), &layer, preview);
     CHECK(ticksOf(items) == std::vector{480, 720});
     CHECK(items[1].isRecording);
 }
@@ -432,7 +432,7 @@ TEST_CASE("a drawn note is added as a draft row in tick order", "[ui][event-list
     seq.addTrack(trackWith({{60, 100, 0, 480}, {62, 100, 960, 480}}));
     NoteDragPreview preview{.dragging = true};
     preview.draftNote = DraftNote{0, {64, 100, 480, 240}};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     CHECK(ticksOf(items) == std::vector{0, 480, 960});
     CHECK(items[1].isDraft);
     CHECK(items[1].duration == 240);
@@ -447,14 +447,14 @@ TEST_CASE("a drawn note on a hidden track is not listed", "[ui][event-list]")
     seq.addTrack();
     NoteDragPreview preview{.dragging = true};
     preview.draftNote = DraftNote{1, {64, 100, 480, 240}};
-    CHECK(EventListItems::build(seq, {0}, nullptr, preview).size() == 1);
+    CHECK(EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview).size() == 1);
 }
 
 TEST_CASE("an empty preview lists the sequence as it is", "[ui][event-list]")
 {
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 960, 480}, {62, 100, 0, 480}}, {cc(480, 7, 100)}));
-    const auto items = EventListItems::build(seq, {0}, nullptr, NoteDragPreview{});
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, NoteDragPreview{});
     CHECK(ticksOf(items) == std::vector{0, 480, 960});
     CHECK(sourcesOf(items) == std::vector{1, 0, 0});
 }
@@ -471,7 +471,7 @@ TEST_CASE("the focus row is the grabbed note's row after the move", "[ui][event-
     seq.addTrack(trackWith({{60, 100, 0, 480}, {62, 100, 480, 480}}));
     NoteDragPreview preview{.dragging = true, .focus = sequenceNote(seq, 0, 0)};
     preview.changedNotes[sequenceNote(seq, 0, 0)] = {60, 100, 960, 480};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     CHECK(EventListItems::focusRow(items, preview) == 1);
 }
 
@@ -481,7 +481,7 @@ TEST_CASE("the focus row is the draft row while drawing", "[ui][event-list]")
     seq.addTrack(trackWith({{60, 100, 0, 480}, {62, 100, 960, 480}}));
     NoteDragPreview preview{.dragging = true};
     preview.draftNote = DraftNote{0, {64, 100, 480, 240}};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     CHECK(EventListItems::focusRow(items, preview) == 1);
 }
 
@@ -489,7 +489,7 @@ TEST_CASE("there is no focus row without a focus note or one that is listed", "[
 {
     MidiSequence seq;
     seq.addTrack(trackWith({{60, 100, 0, 480}}));
-    const auto items = EventListItems::build(seq, {0}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
     CHECK_FALSE(EventListItems::focusRow(items, NoteDragPreview{.dragging = true}).has_value());
     CHECK_FALSE(EventListItems::focusRow(items, NoteDragPreview{.dragging = true, .focus = sequenceNote(seq, 0, 5)})
                     .has_value());
@@ -501,22 +501,22 @@ TEST_CASE("dragged points are listed where the drag shows them", "[ui][event-lis
     seq.addTrack(trackWith({{60, 100, 480, 480}}, {cc(0, 7, 10), cc(960, 7, 20)}));
     NoteDragPreview preview{.dragging = true};
     preview.draggedEvents = DraggedEvents{0, {cc(960, 7, 20), cc(1440, 7, 50)}, {1}};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     CHECK(ticksOf(items) == std::vector{480, 960, 1440});
     CHECK(sourcesOf(items) == std::vector{0, 0, 1});
     CHECK(items[2].data2 == 50);
 }
 
-TEST_CASE("a point drag leaves the other tracks' events as they are", "[ui][event-list]")
+TEST_CASE("a point drag on another track leaves the active track's events as they are", "[ui][event-list]")
 {
     MidiSequence seq;
     seq.addTrack(trackWith({}, {cc(0, 7, 10)}));
     seq.addTrack(trackWith({}, {cc(480, 7, 20)}));
     NoteDragPreview preview{.dragging = true};
     preview.draggedEvents = DraggedEvents{1, {cc(960, 7, 30)}, {0}};
-    const auto items = EventListItems::build(seq, {0, 1}, nullptr, preview);
-    CHECK(ticksOf(items) == std::vector{0, 960});
-    CHECK(tracksOf(items) == std::vector{0, 1});
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
+    CHECK(ticksOf(items) == std::vector{0});
+    CHECK(tracksOf(items) == std::vector{0});
 }
 
 TEST_CASE("hold points the drag shows that are not sent are not listed", "[ui][event-list]")
@@ -529,7 +529,7 @@ TEST_CASE("hold points the drag shows that are not sent are not listed", "[ui][e
                                            {MidiEvent::Type::ControlChange, 1920, 11, 50, true},
                                            {MidiEvent::Type::ControlChange, 1920, 11, 100, true}},
                                           {2}};
-    CHECK(sourcesOf(EventListItems::build(seq, {0}, nullptr, preview)) == std::vector{0, 2});
+    CHECK(sourcesOf(EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview)) == std::vector{0, 2});
 }
 
 TEST_CASE("the dragged rows are the rows of the dragged points", "[ui][event-list]")
@@ -538,7 +538,7 @@ TEST_CASE("the dragged rows are the rows of the dragged points", "[ui][event-lis
     seq.addTrack(trackWith({{60, 100, 480, 480}}, {cc(0, 7, 10), cc(960, 7, 20)}));
     NoteDragPreview preview{.dragging = true};
     preview.draggedEvents = DraggedEvents{0, {cc(0, 7, 10), cc(240, 7, 15), cc(1440, 7, 20)}, {1, 2}};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     CHECK(EventListItems::draggedRows(items, preview) == std::vector{1, 3});
 }
 
@@ -546,7 +546,7 @@ TEST_CASE("there are no dragged rows without a point drag", "[ui][event-list]")
 {
     MidiSequence seq;
     seq.addTrack(trackWith({}, {cc(0, 7, 10)}));
-    const auto items = EventListItems::build(seq, {0}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
     CHECK(EventListItems::draggedRows(items, NoteDragPreview{.dragging = true}).empty());
 }
 
@@ -556,7 +556,7 @@ TEST_CASE("the focus row is the grabbed point's row", "[ui][event-list]")
     seq.addTrack(trackWith({{60, 100, 480, 480}}, {cc(0, 7, 10), cc(960, 7, 20)}));
     NoteDragPreview preview{.dragging = true};
     preview.draggedEvents = DraggedEvents{0, {cc(0, 7, 10), cc(720, 7, 15), cc(1440, 7, 20)}, {1, 2}, 2};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     CHECK(EventListItems::focusRow(items, preview) == 3);
 }
 
@@ -566,7 +566,7 @@ TEST_CASE("without a grabbed point the focus row is the first dragged point's ro
     seq.addTrack(trackWith({{60, 100, 480, 480}}, {cc(0, 7, 10), cc(960, 7, 20)}));
     NoteDragPreview preview{.dragging = true};
     preview.draggedEvents = DraggedEvents{0, {cc(0, 7, 10), cc(720, 7, 15), cc(1440, 7, 20)}, {1, 2}};
-    const auto items = EventListItems::build(seq, {0}, nullptr, preview);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr, preview);
     CHECK(EventListItems::focusRow(items, preview) == 2);
 }
 
@@ -583,7 +583,7 @@ TEST_CASE("hold points that are not sent are not listed", "[ui][event-list]")
                              {MidiEvent::Type::ControlChange, 1920, 11, 100, true}}}});
     seq.addTrack(track);
 
-    const auto items = EventListItems::build(seq, {0}, nullptr);
+    const auto items = EventListItems::build(seq, 0, clipOf(seq, 0), nullptr);
     CHECK(ticksOf(items) == std::vector{0, 1920});
     CHECK(sourcesOf(items) == std::vector{0, 2});
 }
@@ -667,4 +667,29 @@ TEST_CASE("an item that is not listed leaves the rows as they are", "[ui][event-
 {
     const std::vector items{noteRow(0, 0), noteRow(480, 1)};
     CHECK(sourcesOf(EventListItems::withRowAt(items, noteRow(0, 5), 0)) == std::vector{0, 1});
+}
+
+TEST_CASE("The event list shows the active clip's notes and events with the track's sysex and meta events",
+          "[ui][event-list]")
+{
+    MidiTrack track;
+    track.addSysEx({3840, {0x41}});
+    track.addMetaEvent({0, 0x03, {0x41}});
+    MidiSequence seq;
+    seq.addTrack(track);
+    const ClipId first = seq.addClip(0, MidiClip{0, 1920, 0, {{{60, 100, 0, 480}}, {cc(240, 7, 100)}}});
+    const ClipId second = seq.addClip(0, MidiClip{1920, 1920, 0, {{{62, 100, 0, 480}}, {cc(240, 7, 50)}}});
+
+    const auto items = EventListItems::build(seq, 0, second, nullptr);
+
+    REQUIRE(items.size() == 4);
+    CHECK(items[0].kind == EventListItem::Meta);
+    CHECK(items[1].kind == EventListItem::Note);
+    CHECK(items[1].tick == 1920);
+    CHECK(items[1].clip == second);
+    CHECK(items[2].kind == EventListItem::ControlChange);
+    CHECK(items[2].tick == 2160);
+    CHECK(items[2].clip == second);
+    CHECK(items[3].kind == EventListItem::SysEx);
+    CHECK(EventListItems::build(seq, 0, first, nullptr).size() == 4);
 }

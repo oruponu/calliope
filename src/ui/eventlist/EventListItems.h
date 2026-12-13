@@ -3,6 +3,7 @@
 #include "edit/event/NoteRef.h"
 #include "engine/recording/RecordingLayer.h"
 #include "model/MidiSequence.h"
+#include "model/clip/ClipId.h"
 #include "model/controller/ControllerKind.h"
 #include "ui/drag/NoteDragPreview.h"
 #include <cstdint>
@@ -47,11 +48,12 @@ struct EventListItem
 
 namespace EventListItems
 {
-// The shown tracks' notes and events, then the recording layer's, by tick, then track, then kind. Held notes are
-// left out. A note the preview changes is listed as the preview shows it, and the preview's draft note is added when
-// its track is shown. The events of the track whose points the preview drags are listed as the preview shows them.
-std::vector<EventListItem> build(const MidiSequence& sequence, const std::set<int>& tracks, const RecordingLayer* layer,
-                                 const NoteDragPreview& preview = {});
+// The active clip's notes and events with the active track's SysEx and meta events, then the recording layer's notes
+// and events for the track, by tick, then kind. Held notes are left out. A note the preview changes is listed as the
+// preview shows it, and the preview's draft note is added when it is on the track. When the preview drags the track's
+// points, its events are listed in place of the clip's.
+std::vector<EventListItem> build(const MidiSequence& sequence, int activeTrack, ClipId activeClip,
+                                 const RecordingLayer* layer, const NoteDragPreview& preview = {});
 // The grabbed point's row while dragging points, or the first dragged row when that is not listed; the draft row while
 // drawing; otherwise the focus note's row.
 std::optional<int> focusRow(const std::vector<EventListItem>& items, const NoteDragPreview& preview);

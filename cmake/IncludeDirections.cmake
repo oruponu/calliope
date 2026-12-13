@@ -14,6 +14,7 @@ set(FOLDER_model/notation "model/harmony")
 set(FOLDER_model/chase "model/event")
 
 set(LAYER_edit "model")
+set(FOLDER_edit/clip "")
 set(FOLDER_edit/event "")
 set(FOLDER_edit/controller "")
 set(FOLDER_edit/track "")

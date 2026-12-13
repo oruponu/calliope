@@ -17,6 +17,8 @@ public:
     bool perform() override
     {
         sequence->setTimedContents(after);
+        // The first perform gives new clips their ids; redo must bring back the same ones.
+        after = sequence->getTimedContents();
         return true;
     }
 

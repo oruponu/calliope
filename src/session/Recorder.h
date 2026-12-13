@@ -7,7 +7,9 @@
 #include "engine/recording/RecordingLayerEditor.h"
 #include "engine/recording/TakeBuilder.h"
 #include "model/MidiSequence.h"
+#include "model/clip/ClipId.h"
 #include "model/grid/GridDivision.h"
+#include "model/track/TrackId.h"
 #include <functional>
 #include <juce_events/juce_events.h>
 #include <map>
@@ -54,9 +56,10 @@ public:
     std::function<void()> onLayerChanged;
     std::function<void(bool recording)> onRecordingChanged;
 
-    // Called once the "Record" step is performed and before the layer is cleared, with where each recorded note id
-    // was added.
-    std::function<void(const std::map<int, NoteRef>& committed)> onCommitted;
+    // Called once the "Record" step is performed and before the layer is cleared, with the clip each recording track
+    // got and where each recorded note id was added.
+    std::function<void(const std::map<TrackId, ClipId>& addedClips, const std::map<int, NoteRef>& committed)>
+        onCommitted;
 
 private:
     void tracksChanged() override;

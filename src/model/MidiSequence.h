@@ -55,8 +55,11 @@ public:
 
     void replaceContents(SequenceContents contents);
 
-    const MidiTrack& addTrack(MidiTrack track = {});
-    const MidiTrack& addTrackAt(int index, MidiTrack track = {});
+    // A track added without one gets one empty clip.
+    const MidiTrack& addTrack();
+    const MidiTrack& addTrack(MidiTrack track);
+    const MidiTrack& addTrackAt(int index);
+    const MidiTrack& addTrackAt(int index, MidiTrack track);
     void insertTrack(int index, const MidiTrack& track);
     void removeTrack(int index);
     void reorderTracks(const std::vector<int>& order);
@@ -83,14 +86,23 @@ public:
     std::optional<ClipLocation> locate(ClipId id) const;
     const MidiClip& getClip(ClipId id) const; // asserts it exists
 
-    // Content ticks. Each grows the clip to cover its content and notifies notesChanged for its track.
-    void addNote(ClipId clip, const MidiNote& note);
+    // Song ticks. Each grows the clip to cover its content (see ClipCoverage::covering) and notifies notesChanged for
+    // its track.
+    int addNote(ClipId clip, const MidiNote& note); // returns the note's index in the content
     void insertNote(ClipId clip, int noteIndex, const MidiNote& note);
     void removeNote(ClipId clip, int noteIndex);
     void setNote(ClipId clip, int noteIndex, const MidiNote& note);
     void insertEvent(ClipId clip, int eventIndex, const MidiEvent& event);
     void removeEvent(ClipId clip, int eventIndex);
     void setEvents(ClipId clip, std::vector<MidiEvent> events);
+
+    // Gives the clip a fresh id and a range covering its content.
+    ClipId addClip(int trackIndex, MidiClip clip);
+    // Puts back a clip with its own id, as undo and redo do.
+    void insertClip(int trackIndex, const MidiClip& clip);
+    MidiClip removeClip(ClipId clip);
+    // Replaces the clip of the same id with this copy of it.
+    void restoreClip(const MidiClip& clip);
 
     const TimelineMap& getTimeline() const;
     void setTempoChanges(std::vector<TempoChange> changes);
@@ -104,6 +116,7 @@ public:
     const std::vector<MetaEvent>& getMetaEvents() const;
 
     TimedContents getTimedContents() const;
+    // Replaces each listed track's clips whole: a clip keeps its id, and one with an empty id gets a fresh one.
     void setTimedContents(const TimedContents& contents);
 
 private:
@@ -117,9 +130,11 @@ private:
         bool reset = false;
     };
 
-    // Gives the track's clips fresh ids, an empty clip when it has none, and lengths that cover their content.
+    // Gives the track's clips fresh ids and ranges that cover their content.
     void adoptClips(MidiTrack& track);
     void coverClips(MidiTrack& track);
+    void cover(MidiClip& clip) const;
+    static void sortClips(MidiTrack& track);
     template <typename Edit> void editClip(ClipId clip, Edit edit);
 
     void notifyNotesChanged(int trackIndex);

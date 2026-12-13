@@ -1,6 +1,5 @@
 #include "model/MidiSequence.h"
 #include "model/clip/ClipCoverage.h"
-#include "model/track/OnlyClip.h"
 #include <algorithm>
 #include <cassert>
 #include <iterator>
@@ -62,9 +61,21 @@ void MidiSequence::replaceContents(SequenceContents contents)
     notifySequenceReset();
 }
 
+const MidiTrack& MidiSequence::addTrack()
+{
+    return addTrackAt(getNumTracks());
+}
+
 const MidiTrack& MidiSequence::addTrack(MidiTrack track)
 {
     return addTrackAt(getNumTracks(), std::move(track));
+}
+
+const MidiTrack& MidiSequence::addTrackAt(int index)
+{
+    MidiTrack track;
+    track.addClip(MidiClip{0, 0, 0, {}});
+    return addTrackAt(index, std::move(track));
 }
 
 const MidiTrack& MidiSequence::addTrackAt(int index, MidiTrack track)
@@ -200,55 +211,109 @@ const MidiClip& MidiSequence::getClip(ClipId id) const
     return tracks[location->trackIndex].clips[location->clipIndex];
 }
 
+// The edit receives the clip so that it can turn song ticks into content ticks before the range moves.
 template <typename Edit> void MidiSequence::editClip(ClipId id, Edit edit)
 {
     const auto location = locate(id);
     assert(location.has_value());
     auto& track = tracks[location->trackIndex];
-    edit(track.clips[location->clipIndex].editContent());
-    coverClips(track);
+    auto& clip = track.clips[location->clipIndex];
+    edit(clip, clip.editContent());
+    cover(clip);
+    sortClips(track);
     notifyNotesChanged(location->trackIndex);
 }
 
-void MidiSequence::addNote(ClipId clip, const MidiNote& note)
+int MidiSequence::addNote(ClipId clip, const MidiNote& note)
 {
-    editClip(clip, [&](ClipContent& content) { content.notes.push_back(note); });
+    int index = -1;
+    editClip(clip,
+             [&](const MidiClip& c, ClipContent& content)
+             {
+                 content.notes.push_back(c.toContentNote(note));
+                 index = static_cast<int>(content.notes.size()) - 1;
+             });
+    return index;
 }
 
 void MidiSequence::insertNote(ClipId clip, int noteIndex, const MidiNote& note)
 {
-    editClip(clip, [&](ClipContent& content) { content.notes.insert(content.notes.begin() + noteIndex, note); });
+    editClip(clip, [&](const MidiClip& c, ClipContent& content)
+             { content.notes.insert(content.notes.begin() + noteIndex, c.toContentNote(note)); });
 }
 
 void MidiSequence::removeNote(ClipId clip, int noteIndex)
 {
-    editClip(clip, [&](ClipContent& content) { content.notes.erase(content.notes.begin() + noteIndex); });
+    editClip(clip,
+             [&](const MidiClip&, ClipContent& content) { content.notes.erase(content.notes.begin() + noteIndex); });
 }
 
 void MidiSequence::setNote(ClipId clip, int noteIndex, const MidiNote& note)
 {
-    editClip(clip, [&](ClipContent& content) { content.notes[noteIndex] = note; });
+    editClip(clip, [&](const MidiClip& c, ClipContent& content) { content.notes[noteIndex] = c.toContentNote(note); });
 }
 
 void MidiSequence::insertEvent(ClipId clip, int eventIndex, const MidiEvent& event)
 {
-    editClip(clip, [&](ClipContent& content) { content.events.insert(content.events.begin() + eventIndex, event); });
+    editClip(clip, [&](const MidiClip& c, ClipContent& content)
+             { content.events.insert(content.events.begin() + eventIndex, c.toContentEvent(event)); });
 }
 
 void MidiSequence::removeEvent(ClipId clip, int eventIndex)
 {
-    editClip(clip, [&](ClipContent& content) { content.events.erase(content.events.begin() + eventIndex); });
+    editClip(clip,
+             [&](const MidiClip&, ClipContent& content) { content.events.erase(content.events.begin() + eventIndex); });
 }
 
 void MidiSequence::setEvents(ClipId clip, std::vector<MidiEvent> events)
 {
-    editClip(clip, [&](ClipContent& content) { content.events = std::move(events); });
+    editClip(clip, [&](const MidiClip& c, ClipContent& content) { content.events = c.toContentEvents(events); });
+}
+
+ClipId MidiSequence::addClip(int trackIndex, MidiClip clip)
+{
+    clip.id = ClipId{nextClipId++};
+    cover(clip);
+    const auto id = clip.id;
+    auto& track = tracks[trackIndex];
+    track.clips.push_back(std::move(clip));
+    sortClips(track);
+    notifyNotesChanged(trackIndex);
+    return id;
+}
+
+void MidiSequence::insertClip(int trackIndex, const MidiClip& clip)
+{
+    assert(clip.id != ClipId{} && !locate(clip.id).has_value());
+    auto& track = tracks[trackIndex];
+    track.clips.push_back(clip);
+    sortClips(track);
+    notifyNotesChanged(trackIndex);
+}
+
+MidiClip MidiSequence::removeClip(ClipId id)
+{
+    const auto location = locate(id);
+    assert(location.has_value());
+    auto& clips = tracks[location->trackIndex].clips;
+    auto removed = std::move(clips[location->clipIndex]);
+    clips.erase(clips.begin() + location->clipIndex);
+    notifyNotesChanged(location->trackIndex);
+    return removed;
+}
+
+void MidiSequence::restoreClip(const MidiClip& clip)
+{
+    const auto location = locate(clip.id);
+    assert(location.has_value());
+    auto& track = tracks[location->trackIndex];
+    track.clips[location->clipIndex] = clip;
+    sortClips(track);
+    notifyNotesChanged(location->trackIndex);
 }
 
 void MidiSequence::adoptClips(MidiTrack& track)
 {
-    if (track.clips.empty())
-        track.clips.push_back(MidiClip{0, 0, 0, {}});
     for (auto& clip : track.clips)
         clip.id = ClipId{nextClipId++};
     coverClips(track);
@@ -257,7 +322,30 @@ void MidiSequence::adoptClips(MidiTrack& track)
 void MidiSequence::coverClips(MidiTrack& track)
 {
     for (auto& clip : track.clips)
-        clip.length = ClipCoverage::coveringLength(clip, timeline);
+        cover(clip);
+    sortClips(track);
+}
+
+void MidiSequence::cover(MidiClip& clip) const
+{
+    const auto range = ClipCoverage::covering(clip, timeline);
+    if (range.contentShift != 0)
+    {
+        auto& content = clip.editContent();
+        for (auto& note : content.notes)
+            note.startTick += range.contentShift;
+        for (auto& event : content.events)
+            event.tick += range.contentShift;
+    }
+    clip.start = range.start;
+    clip.length = range.length;
+    clip.contentOffset = range.contentOffset;
+}
+
+void MidiSequence::sortClips(MidiTrack& track)
+{
+    std::ranges::sort(track.clips, [](const MidiClip& a, const MidiClip& b)
+                      { return std::pair{a.getStart(), a.getId()} < std::pair{b.getStart(), b.getId()}; });
 }
 
 const TimelineMap& MidiSequence::getTimeline() const
@@ -322,15 +410,7 @@ TimedContents MidiSequence::getTimedContents() const
     contents.metaEvents = metaEvents;
     contents.tracks.reserve(tracks.size());
     for (const auto& track : tracks)
-    {
-        const auto& clip = onlyClip(track);
-        TrackTimedContents timed{track.id, {}, {}, track.sysExEvents, track.metaEvents};
-        for (const auto& note : clip.getContent().notes)
-            timed.notes.push_back(clip.toSongNote(note));
-        for (const auto& event : clip.getContent().events)
-            timed.events.push_back(clip.toSongEvent(event));
-        contents.tracks.push_back(std::move(timed));
-    }
+        contents.tracks.push_back({track.id, track.clips, track.sysExEvents, track.metaEvents});
     return contents;
 }
 
@@ -350,15 +430,10 @@ void MidiSequence::setTimedContents(const TimedContents& contents)
         if (index < 0)
             continue;
         auto& track = tracks[index];
-        auto& clip = track.clips.front();
-        assert(track.clips.size() == 1);
-        auto& content = clip.editContent();
-        content.notes.clear();
-        for (const auto& note : source.notes)
-            content.notes.push_back(clip.toContentNote(note));
-        content.events.clear();
-        for (const auto& event : source.events)
-            content.events.push_back(clip.toContentEvent(event));
+        track.clips = source.clips;
+        for (auto& clip : track.clips)
+            if (clip.id == ClipId{})
+                clip.id = ClipId{nextClipId++};
         coverClips(track);
         track.sysExEvents = source.sysExEvents;
         track.metaEvents = source.metaEvents;

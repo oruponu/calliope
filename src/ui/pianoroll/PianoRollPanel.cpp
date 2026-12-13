@@ -194,6 +194,12 @@ void PianoRollPanel::setSelectedTracks(int activeIndex, const std::set<int>& sel
     controllerLane.setSelectedTracks(activeIndex, selected);
 }
 
+void PianoRollPanel::setActiveClip(ClipId clip)
+{
+    pianoRoll.setActiveClip(clip);
+    controllerLane.setActiveClip(clip);
+}
+
 void PianoRollPanel::setPlayheadTick(double tick)
 {
     pianoRoll.setPlayheadTick(tick);
@@ -275,7 +281,7 @@ bool PianoRollPanel::canPaste() const
 
 bool PianoRollPanel::canSelectAll() const
 {
-    return selectAllTakesControllerPoints() ? controllerLane.canSelectAllPoints() : pianoRoll.hasNotesInActiveTrack();
+    return selectAllTakesControllerPoints() ? controllerLane.canSelectAllPoints() : pianoRoll.hasNotesInActiveClip();
 }
 
 bool PianoRollPanel::hasSelectedNotes() const
@@ -283,9 +289,9 @@ bool PianoRollPanel::hasSelectedNotes() const
     return pianoRoll.hasSelectedNotes();
 }
 
-bool PianoRollPanel::hasNotesInActiveTrack() const
+bool PianoRollPanel::hasNotesInActiveClip() const
 {
-    return pianoRoll.hasNotesInActiveTrack();
+    return pianoRoll.hasNotesInActiveClip();
 }
 
 void PianoRollPanel::cut()
@@ -343,9 +349,9 @@ std::vector<std::pair<NoteRef, MidiNote>> PianoRollPanel::selectedEditableNotes(
     return pianoRoll.selectedEditableNotes();
 }
 
-std::vector<std::pair<NoteRef, MidiNote>> PianoRollPanel::editableNotesOnTracksOfSelection() const
+std::vector<std::pair<NoteRef, MidiNote>> PianoRollPanel::editableNotesInActiveClip() const
 {
-    return pianoRoll.editableNotesOnTracksOfSelection();
+    return pianoRoll.editableNotesInActiveClip();
 }
 
 void PianoRollPanel::applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName)

@@ -1,6 +1,5 @@
 #include "session/EditableNotes.h"
 #include "engine/recording/HeldTakeNote.h"
-#include "model/track/OnlyClip.h"
 #include <algorithm>
 #include <ranges>
 
@@ -58,16 +57,19 @@ bool EditableNotes::isHeld(const NoteRef& ref) const
                                { return held.id == ref.noteIndex && held.track == track; });
 }
 
-std::vector<std::pair<NoteRef, MidiNote>> EditableNotes::onTrack(int trackIndex) const
+std::vector<std::pair<NoteRef, MidiNote>> EditableNotes::inClip(int trackIndex, ClipId clipId) const
 {
     std::vector<std::pair<NoteRef, MidiNote>> notes;
     if (trackIndex < 0 || trackIndex >= sequence.getNumTracks())
         return notes;
     const auto& track = sequence.getTrack(trackIndex);
-    const auto& clip = onlyClip(track);
-    const auto& stored = clip.getContent().notes;
-    for (int i = 0; i < static_cast<int>(stored.size()); ++i)
-        notes.push_back({{trackIndex, clip.getId(), i}, clip.toSongNote(stored[static_cast<size_t>(i)])});
+    if (const int clipIndex = track.indexOfClip(clipId); clipIndex >= 0)
+    {
+        const auto& clip = track.getClips()[static_cast<size_t>(clipIndex)];
+        const auto& stored = clip.getContent().notes;
+        for (int i = 0; i < static_cast<int>(stored.size()); ++i)
+            notes.push_back({{trackIndex, clipId, i}, clip.toSongNote(stored[static_cast<size_t>(i)])});
+    }
     if (layer == nullptr)
         return notes;
 
@@ -85,9 +87,9 @@ std::vector<std::pair<NoteRef, MidiNote>> EditableNotes::onTrack(int trackIndex)
     return notes;
 }
 
-std::vector<NoteRef> EditableNotes::inTimeOrder(int trackIndex) const
+std::vector<NoteRef> EditableNotes::inTimeOrder(int trackIndex, ClipId clip) const
 {
-    auto notes = onTrack(trackIndex);
+    auto notes = inClip(trackIndex, clip);
     std::ranges::sort(notes,
                       [](const auto& a, const auto& b)
                       {

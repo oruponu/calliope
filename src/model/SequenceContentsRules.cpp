@@ -99,21 +99,27 @@ bool acceptsMetaEvents(const std::vector<MetaEvent>& events, MetaEventRetention:
            ticksNeverDecrease(events);
 }
 
-// Every track holds exactly one clip at the song's start for now. A short length passes, even the 0 that MIDI import
-// leaves, since the sequence grows it to cover the content.
-bool acceptsClips(const std::vector<MidiClip>& clips)
+// A short length passes, even the 0 that MIDI import leaves, since the sequence grows it to cover the content.
+bool acceptsClip(const MidiClip& clip)
 {
-    if (clips.size() != 1)
+    if (clip.getStart() < 0 || clip.getContentOffset() < 0 || clip.getLength() < 0 ||
+        clip.getLength() > intMax - clip.getStart())
         return false;
-    const auto& clip = clips.front();
+    const auto inSong = [&clip](int contentTick, int duration)
+    {
+        const long long songTick = static_cast<long long>(clip.getStart()) + contentTick - clip.getContentOffset();
+        return songTick >= 0 && songTick + duration <= intMax;
+    };
     const auto& content = clip.getContent();
-    return clip.getStart() == 0 && clip.getContentOffset() == 0 && clip.getLength() >= 0 &&
-           std::ranges::all_of(content.notes, acceptsNote) && std::ranges::all_of(content.events, acceptsEvent);
+    return std::ranges::all_of(content.notes, [&](const MidiNote& note)
+                               { return acceptsNote(note) && inSong(note.startTick, note.duration); }) &&
+           std::ranges::all_of(content.events,
+                               [&](const MidiEvent& event) { return acceptsEvent(event) && inSong(event.tick, 0); });
 }
 
 bool acceptsTrack(const MidiTrack& track)
 {
-    return inRange(track.getChannel(), 1, 16) && acceptsClips(track.getClips()) &&
+    return inRange(track.getChannel(), 1, 16) && std::ranges::all_of(track.getClips(), acceptsClip) &&
            std::ranges::all_of(track.getSysExEvents(), acceptsSysEx) && ticksNeverDecrease(track.getSysExEvents()) &&
            acceptsMetaEvents(track.getMetaEvents(), MetaEventRetention::Owner::Track);
 }

@@ -7,6 +7,5 @@ struct NoteModification
 {
     ClipId clip;
     int noteIndex;
-    MidiNote before; // content ticks
-    MidiNote after;  // content ticks
+    MidiNote after; // song ticks
 };

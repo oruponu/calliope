@@ -237,7 +237,7 @@ void Recorder::commit(Take take)
     undoHistory.beginNewTransaction("Record");
     auto* action = new RecordTakeAction(&sequence, std::move(take));
     if (undoHistory.perform(action) && onCommitted)
-        onCommitted(action->getCommittedNotes());
+        onCommitted(action->getAddedClips(), action->getCommittedNotes());
 }
 
 std::optional<TrackId> Recorder::resolveTarget() const

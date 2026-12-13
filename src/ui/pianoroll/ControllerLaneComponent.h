@@ -5,6 +5,8 @@
 #include "engine/recording/RecordingLayer.h"
 #include "engine/recording/RecordingLayerEditor.h"
 #include "model/MidiSequence.h"
+#include "model/clip/ClipId.h"
+#include "model/clip/MidiClip.h"
 #include "model/controller/ControllerKind.h"
 #include "model/controller/ProgramVoice.h"
 #include "model/grid/GridDivision.h"
@@ -50,6 +52,8 @@ public:
 
     void setSequence(MidiSequence* seq);
     void setSelectedTracks(int activeIndex, const std::set<int>& selectedIndices);
+    // Only the active clip's points and velocities (and the recorded notes') can be edited.
+    void setActiveClip(ClipId clip);
     void setDisplayMode(DisplayMode mode);
     void setCCNumber(int cc);
     void setPlayheadTick(double tick);
@@ -87,11 +91,14 @@ public:
     std::function<void(const NoteDragPreview&)> onNoteDragPreviewChanged;
     // Called when the user selects controller points, so other selections can be cleared.
     std::function<void()> onPointSelectionTaken;
-    // Called after onPointSelectionTaken when the selected points on the active track change.
+    // Called after onPointSelectionTaken when the selected points in the active clip change; the indices are into the
+    // clip's events.
     std::function<void(int trackIndex, const std::set<int>& eventIndices)> onPointSelectionChanged;
     // The piano roll's selected notes, which the velocity bars show and a Shift range selection adds to.
     std::function<std::set<NoteRef>()> noteSelection;
     std::function<void(const std::set<NoteRef>&)> onNotesSelected;
+    // Called when added points went in a clip other than the active one.
+    std::function<void(ClipId)> onActiveClipRequested;
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
@@ -133,8 +140,12 @@ private:
     void publishDragPreview();
     void drawControlChange(juce::Graphics& g);
     void drawPitchBend(juce::Graphics& g);
+    // Draws each clip's line on its own; the active clip at alpha, the others faint.
     void drawControllerPoints(juce::Graphics& g, const ControllerKind& kind, int trackIndex, juce::Colour colour,
                               float alpha);
+    // The line runs on to endTick, or to the last point when that is later.
+    void drawClipControllerPoints(juce::Graphics& g, const ControllerKind& kind, const std::vector<MidiEvent>& events,
+                                  int endTick, juce::Colour colour, float alpha, const std::set<int>& selected);
     void drawProgramChange(juce::Graphics& g);
     void drawStepGraph(juce::Graphics& g, const std::vector<std::pair<int, int>>& events, juce::Colour colour,
                        float alpha, std::function<int(int)> toY);
@@ -149,12 +160,15 @@ private:
     int xToTick(int x) const;
     bool showsProgramChange() const;
     std::optional<ControllerKind> editedKind() const;
-    // Both in song ticks.
-    std::vector<MidiEvent> displayedEvents(int trackIndex) const;
+    // The clip's events in song ticks, or the dragged ones while the active clip's points are dragged.
+    std::vector<MidiEvent> displayedEvents(const MidiClip& clip, int trackIndex) const;
+    // The active clip's events in song ticks; none without an active clip.
     std::vector<MidiEvent> activeEvents() const;
+    const MidiClip* findActiveClip() const;
+    bool isActiveClip(const MidiClip& clip, int trackIndex) const;
     std::set<int> displayedSelection() const;
     int hitTestPoint(int x, int y) const;
-    // The last program change whose label is under x on the active track; -1 for none or the label panel.
+    // The last program change in the active clip whose label is under x; -1 for none or the label panel.
     int hitTestLabel(int x) const;
     int pointY(const ControllerKind& kind, int value) const;
     int valueAtY(const ControllerKind& kind, int y) const;
@@ -163,8 +177,10 @@ private:
     bool isOnLabelPanel(int x) const;
 
     void pointMouseDown(const juce::MouseEvent& e, const ControllerKind& kind);
-    void applyPointEdit(const juce::String& transactionName, const std::vector<MidiEvent>& before,
-                        const ControllerPointEditResult& result);
+    void applyPointEdit(const juce::String& transactionName, const ControllerPointEditResult& result);
+    // Adds points from tick on in the clip they go in (see ClipPlacement::place); edit gets that clip's events.
+    void addPlacedPoints(const juce::String& transactionName, int tick,
+                         const std::function<ControllerPointEditResult(const std::vector<MidiEvent>&)>& edit);
     void selectPoints(std::set<int> indices);
     void pointSelectionChanged();
     // Only a changed selection is sent, so a lane without points never clears the event list's selection.
@@ -184,6 +200,7 @@ private:
 
     MidiSequence* sequence = nullptr;
     int activeTrackIndex = 0;
+    ClipId activeClip;
     std::set<int> selectedTrackIndices;
     DisplayMode displayMode = DisplayMode::Velocity;
     int ccNumber = 1;

@@ -32,6 +32,13 @@ public:
     std::vector<MidiEvent> songEvents() const;
     std::vector<MidiEvent> toContentEvents(const std::vector<MidiEvent>& events) const;
 
+    // Compares the content by value, not by whether it is shared.
+    bool operator==(const MidiClip& other) const;
+
+    // Copies that keep the clip's id.
+    MidiClip withRange(int start, int length, int contentOffset) const;
+    MidiClip withContent(ClipContent content) const;
+
 private:
     friend class MidiSequence;
     friend class MidiTrack;

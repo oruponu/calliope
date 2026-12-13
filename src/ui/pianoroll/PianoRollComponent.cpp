@@ -3,13 +3,13 @@
 #include "edit/event/NoteEdits.h"
 #include "edit/event/NoteQuantize.h"
 #include "model/notation/NoteName.h"
-#include "model/track/OnlyClip.h"
 #include "ui/pianoroll/ContentBeats.h"
 #include "ui/pianoroll/GridLineColours.h"
 #include "ui/pianoroll/NoteMenuSelection.h"
 #include "ui/theme/TrackColours.h"
 #include "undo/event/MultiNoteAddAction.h"
 #include "undo/event/NoteAddAction.h"
+#include "undo/event/PlacedEdit.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -122,9 +122,11 @@ void PianoRollComponent::recordedNotesCommitted(const std::map<int, NoteRef>& co
     };
 
     selectedNote = toSequence(selectedNote);
+    if (selectedNote.clip != activeClip)
+        selectedNote = {};
     std::set<NoteRef> converted;
     for (const auto& ref : selectedNotes)
-        if (const auto sequenceRef = toSequence(ref); sequenceRef.isValid())
+        if (const auto sequenceRef = toSequence(ref); sequenceRef.isValid() && sequenceRef.clip == activeClip)
             converted.insert(sequenceRef);
     if (converted == selectedNotes)
         return;
@@ -146,10 +148,8 @@ void PianoRollComponent::drawRecordingLayer(juce::Graphics& g)
     {
         if (trackIdx < 0 || trackIdx >= sequence->getNumTracks())
             continue;
-        for (const auto& [ref, note] : notes.onTrack(trackIdx))
-            if (ref.isRecorded())
-                drawRecordedNote(g, clip, displayedNote(ref, note), TrackColours::getColour(trackIdx),
-                                 isNoteSelected(ref));
+        for (const auto& [ref, note] : notes.inClip(trackIdx, ClipId{}))
+            drawRecordedNote(g, clip, displayedNote(ref, note), TrackColours::getColour(trackIdx), isNoteSelected(ref));
     }
 }
 
@@ -203,13 +203,28 @@ void PianoRollComponent::setSelectedTracks(int activeIndex, const std::set<int>&
     repaint();
 }
 
+void PianoRollComponent::setActiveClip(ClipId clip)
+{
+    if (clip == activeClip)
+        return;
+    activeClip = clip;
+    resetNoteDrag();
+    const auto inOtherClip = [this](const NoteRef& ref) { return !ref.isRecorded() && ref.clip != activeClip; };
+    if (inOtherClip(selectedNote))
+        selectedNote = {};
+    const bool pruned = std::erase_if(selectedNotes, inOtherClip) > 0;
+    repaint();
+    if (pruned && onNoteSelectionChanged)
+        onNoteSelectionChanged(selectedNotes);
+}
+
 void PianoRollComponent::setSelectedNotes(const std::set<NoteRef>& notes)
 {
     if (!notes.empty() && onSelectionTaken)
         onSelectionTaken();
     selectedNotes = notes;
-    std::erase_if(selectedNotes,
-                  [this](const NoteRef& ref) { return ref.isRecorded() && ref.trackIndex != activeTrackIndex; });
+    std::erase_if(selectedNotes, [this](const NoteRef& ref)
+                  { return ref.isRecorded() ? ref.trackIndex != activeTrackIndex : ref.clip != activeClip; });
     selectedNote = {};
     repaint();
 }
@@ -241,7 +256,7 @@ void PianoRollComponent::deleteSelectedNotes()
     NoteRef survivor;
     if (activeTrackIndex >= 0 && activeTrackIndex < sequence->getNumTracks())
     {
-        const auto order = editableNotes().inTimeOrder(activeTrackIndex);
+        const auto order = editableNotes().inTimeOrder(activeTrackIndex, activeClip);
         const int n = static_cast<int>(order.size());
         int minPos = -1;
         int maxPos = -1;
@@ -356,7 +371,7 @@ void PianoRollComponent::selectAllNotes()
         return;
 
     selectedNotes.clear();
-    for (const auto& [ref, note] : editableNotes().onTrack(activeTrackIndex))
+    for (const auto& [ref, note] : editableNotes().inClip(activeTrackIndex, activeClip))
         selectedNotes.insert(ref);
 
     repaint();
@@ -434,19 +449,11 @@ std::vector<std::pair<NoteRef, MidiNote>> PianoRollComponent::selectedEditableNo
     return selected;
 }
 
-std::vector<std::pair<NoteRef, MidiNote>> PianoRollComponent::editableNotesOnTracksOfSelection() const
+std::vector<std::pair<NoteRef, MidiNote>> PianoRollComponent::editableNotesInActiveClip() const
 {
-    std::vector<std::pair<NoteRef, MidiNote>> result;
     if (!sequence)
-        return result;
-
-    std::set<int> tracks;
-    for (const auto& ref : selectedNotes)
-        tracks.insert(ref.trackIndex);
-    const auto notes = editableNotes();
-    for (const int track : tracks)
-        std::ranges::copy(notes.onTrack(track), std::back_inserter(result));
-    return result;
+        return {};
+    return editableNotes().inClip(activeTrackIndex, activeClip);
 }
 
 void PianoRollComponent::applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName)
@@ -494,7 +501,7 @@ void PianoRollComponent::moveSelectionToAdjacentNote(int direction)
     if (!sequence || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks())
         return;
 
-    const auto order = editableNotes().inTimeOrder(activeTrackIndex);
+    const auto order = editableNotes().inTimeOrder(activeTrackIndex, activeClip);
     const int n = static_cast<int>(order.size());
     if (n == 0)
         return;
@@ -574,12 +581,12 @@ void PianoRollComponent::paste(int atTick)
     pasteNotes(atTick);
 }
 
-bool PianoRollComponent::hasNotesInActiveTrack() const
+bool PianoRollComponent::hasNotesInActiveClip() const
 {
     if (!sequence || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks())
         return false;
 
-    return !editableNotes().onTrack(activeTrackIndex).empty();
+    return !editableNotes().inClip(activeTrackIndex, activeClip).empty();
 }
 
 void PianoRollComponent::paint(juce::Graphics& g)
@@ -589,6 +596,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
     // At fractional display scales the ruler only partly covers its edge pixels, so draw nothing beneath it.
     g.reduceClipRegion(getLocalBounds().withTop(ruler.getY() + gridTopOffset));
     drawGrid(g);
+    drawActiveClipRange(g);
     drawLoopRegion(g);
     drawNotes(g);
     drawRecordingLayer(g);
@@ -631,6 +639,15 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& e)
     }
 
     auto hit = hitTestNote(e.x, e.y);
+    if (!hit.isValid())
+    {
+        if (const auto other = otherClipAt(e.x, e.y); other != ClipId{})
+        {
+            if (onActiveClipRequested)
+                onActiveClipRequested(other);
+            return;
+        }
+    }
     if (e.mods.isPopupMenu())
     {
         if (hit.isValid())
@@ -908,11 +925,16 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
         MidiNote newNote = creating->note;
         newNote.duration = creating->previewDuration;
 
-        const auto& clip = onlyClip(sequence->getTrack(creating->trackIndex));
-        undoHistory.beginNewTransaction("Add Note");
-        auto* action = new NoteAddAction(sequence, clip.getId(), clip.toContentNote(newNote));
+        if (creating->trackIndex != activeTrackIndex || activeTrackIndex < 0 ||
+            activeTrackIndex >= sequence->getNumTracks())
+            return;
+        const ClipId clip = beginPlacedEdit(undoHistory, *sequence, activeTrackIndex, activeClip, newNote.startTick,
+                                            newNote.endTick(), "Add Note");
+        auto* action = new NoteAddAction(sequence, clip, newNote);
         undoHistory.perform(action);
-        selectedNote = {creating->trackIndex, clip.getId(), action->getAddedIndex()};
+        if (clip != activeClip && onActiveClipRequested)
+            onActiveClipRequested(clip);
+        selectedNote = {creating->trackIndex, clip, action->getAddedIndex()};
         selectedNotes.clear();
         selectedNotes.insert(selectedNote);
         repaint();
@@ -1339,58 +1361,18 @@ void PianoRollComponent::drawNotes(juce::Graphics& g)
 
     for (int trackIdx : selectedTrackIndices)
     {
-        if (trackIdx == activeTrackIndex)
-            continue;
         if (trackIdx < 0 || trackIdx >= sequence->getNumTracks())
             continue;
 
         const auto& track = sequence->getTrack(trackIdx);
-        const auto& trackClip = onlyClip(track);
-        float alpha = 0.4f;
-
-        for (int i = 0; i < static_cast<int>(trackClip.getContent().notes.size()); ++i)
+        const auto baseColour = TrackColours::getColour(trackIdx);
+        const bool isDrum = track.getChannel() == 10;
+        for (const auto& trackClip : track.getClips())
         {
-            const NoteRef ref{trackIdx, trackClip.getId(), i};
-            const auto note = displayedNote(ref);
-            auto baseColour = TrackColours::getColour(trackIdx).withAlpha(alpha);
-            int x = tickToX(note.startTick);
-            int y = noteToY(note.noteNumber);
-            int w = noteWidth(note.duration);
-
-            if (y + noteHeight < clip.getY() || y > clip.getBottom())
+            if (trackIdx == activeTrackIndex && trackClip.getId() == activeClip)
                 continue;
-
-            bool isSelected = isNoteSelected(ref);
-
-            if (track.getChannel() == 10)
-            {
-                float diameter = static_cast<float>(noteHeight - 2);
-                float cx = static_cast<float>(x);
-                float cy = static_cast<float>(y + 1) + diameter * 0.5f;
-                float left = cx - diameter * 0.5f;
-
-                if (left + diameter < clip.getX() || left > clip.getRight())
-                    continue;
-
-                g.setColour(isSelected ? baseColour.brighter(0.4f) : baseColour);
-                g.fillEllipse(left, cy - diameter * 0.5f, diameter, diameter);
-
-                g.setColour((isSelected ? baseColour.brighter(0.7f) : baseColour.darker(0.3f)).withAlpha(alpha));
-                g.drawEllipse(left, cy - diameter * 0.5f, diameter, diameter, 1.0f);
-            }
-            else
-            {
-                if (x + w < clip.getX() || x > clip.getRight())
-                    continue;
-
-                g.setColour(isSelected ? baseColour.brighter(0.4f) : baseColour);
-                g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(y + 1), static_cast<float>(w),
-                                       static_cast<float>(noteHeight - 2), 2.0f);
-
-                g.setColour((isSelected ? baseColour.brighter(0.7f) : baseColour.darker(0.3f)).withAlpha(alpha));
-                g.drawRoundedRectangle(static_cast<float>(x), static_cast<float>(y + 1), static_cast<float>(w),
-                                       static_cast<float>(noteHeight - 2), 2.0f, 1.0f);
-            }
+            for (int i = 0; i < static_cast<int>(trackClip.getContent().notes.size()); ++i)
+                drawFaintNote(g, clip, {trackIdx, trackClip.getId(), i}, baseColour, isDrum);
         }
     }
 
@@ -1401,12 +1383,12 @@ void PianoRollComponent::drawNotes(juce::Graphics& g)
         const auto baseColour = TrackColours::getColour(activeTrackIndex);
         const bool isDrum = track.getChannel() == 10;
 
-        const auto& trackClip = onlyClip(track);
-        for (int i = 0; i < static_cast<int>(trackClip.getContent().notes.size()); ++i)
-        {
-            const NoteRef ref{activeTrackIndex, trackClip.getId(), i};
-            drawActiveTrackNote(g, clip, displayedNote(ref), baseColour, isNoteSelected(ref), isDrum);
-        }
+        if (const auto* trackClip = findActiveClip())
+            for (int i = 0; i < static_cast<int>(trackClip->getContent().notes.size()); ++i)
+            {
+                const NoteRef ref{activeTrackIndex, activeClip, i};
+                drawActiveTrackNote(g, clip, displayedNote(ref), baseColour, isNoteSelected(ref), isDrum);
+            }
 
         if (const auto* creating = std::get_if<Creating>(&drag);
             creating != nullptr && creating->trackIndex == activeTrackIndex)
@@ -1416,6 +1398,80 @@ void PianoRollComponent::drawNotes(juce::Graphics& g)
             drawActiveTrackNote(g, clip, preview, baseColour, true, isDrum);
         }
     }
+}
+
+void PianoRollComponent::drawFaintNote(juce::Graphics& g, const juce::Rectangle<int>& clip, const NoteRef& ref,
+                                       juce::Colour baseColour, bool isDrum)
+{
+    constexpr float alpha = 0.4f;
+    const auto note = displayedNote(ref);
+    const auto colour = baseColour.withAlpha(alpha);
+    const int x = tickToX(note.startTick);
+    const int y = noteToY(note.noteNumber);
+    const int w = noteWidth(note.duration);
+
+    if (y + noteHeight < clip.getY() || y > clip.getBottom())
+        return;
+
+    if (isDrum)
+    {
+        const float diameter = static_cast<float>(noteHeight - 2);
+        const float cx = static_cast<float>(x);
+        const float cy = static_cast<float>(y + 1) + diameter * 0.5f;
+        const float left = cx - diameter * 0.5f;
+
+        if (left + diameter < clip.getX() || left > clip.getRight())
+            return;
+
+        g.setColour(colour);
+        g.fillEllipse(left, cy - diameter * 0.5f, diameter, diameter);
+        g.setColour(colour.darker(0.3f).withAlpha(alpha));
+        g.drawEllipse(left, cy - diameter * 0.5f, diameter, diameter, 1.0f);
+        return;
+    }
+
+    if (x + w < clip.getX() || x > clip.getRight())
+        return;
+
+    g.setColour(colour);
+    g.fillRoundedRectangle(static_cast<float>(x), static_cast<float>(y + 1), static_cast<float>(w),
+                           static_cast<float>(noteHeight - 2), 2.0f);
+    g.setColour(colour.darker(0.3f).withAlpha(alpha));
+    g.drawRoundedRectangle(static_cast<float>(x), static_cast<float>(y + 1), static_cast<float>(w),
+                           static_cast<float>(noteHeight - 2), 2.0f, 1.0f);
+}
+
+void PianoRollComponent::drawActiveClipRange(juce::Graphics& g)
+{
+    if (!sequence || !selectedTrackIndices.contains(activeTrackIndex))
+        return;
+    const auto* trackClip = findActiveClip();
+    if (trackClip == nullptr)
+        return;
+
+    const auto area = g.getClipBounds();
+    const int x1 = tickToX(trackClip->getStart());
+    const int x2 = tickToX(trackClip->getEnd());
+    if (x2 < area.getX() || x1 > area.getRight())
+        return;
+
+    const float top = static_cast<float>(getRulerTop() + gridTopOffset);
+    const float bottom = static_cast<float>(area.getBottom());
+    const auto colour = TrackColours::getColour(activeTrackIndex);
+    g.setColour(colour.withAlpha(0.06f));
+    g.fillRect(static_cast<float>(x1), top, static_cast<float>(x2 - x1), bottom - top);
+    g.setColour(colour.withAlpha(0.35f));
+    g.drawVerticalLine(x1, top, bottom);
+    g.drawVerticalLine(x2, top, bottom);
+}
+
+const MidiClip* PianoRollComponent::findActiveClip() const
+{
+    if (!sequence || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks())
+        return nullptr;
+    const auto& track = sequence->getTrack(activeTrackIndex);
+    const int index = track.indexOfClip(activeClip);
+    return index < 0 ? nullptr : &track.getClips()[static_cast<size_t>(index)];
 }
 
 void PianoRollComponent::drawActiveTrackNote(juce::Graphics& g, const juce::Rectangle<int>& clip, const MidiNote& note,
@@ -1476,16 +1532,18 @@ LayeredNoteEdits PianoRollComponent::noteEdits()
 
 void PianoRollComponent::addNotesToActiveTrack(const std::vector<MidiNote>& notes, const juce::String& transactionName)
 {
-    const auto& clip = onlyClip(sequence->getTrack(activeTrackIndex));
-    const auto clipId = clip.getId();
-    std::vector<MidiNote> contentNotes;
-    for (const auto& note : notes)
-        contentNotes.push_back(clip.toContentNote(note));
-
     selectedNotes.clear();
-    undoHistory.beginNewTransaction(transactionName);
-    auto* action = new MultiNoteAddAction(sequence, clipId, contentNotes);
+    if (notes.empty() || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks())
+        return;
+
+    // All the notes go in the clip the first of them would go in.
+    const auto first = std::ranges::min(notes, {}, &MidiNote::startTick);
+    const ClipId clipId = beginPlacedEdit(undoHistory, *sequence, activeTrackIndex, activeClip, first.startTick,
+                                          first.endTick(), transactionName);
+    auto* action = new MultiNoteAddAction(sequence, clipId, notes);
     undoHistory.perform(action);
+    if (clipId != activeClip && onActiveClipRequested)
+        onActiveClipRequested(clipId);
     const int start = action->getAddedStartIndex();
     for (int i = 0; i < action->getAddedCount(); ++i)
         selectedNotes.insert({activeTrackIndex, clipId, start + i});
@@ -1647,7 +1705,7 @@ NoteRef PianoRollComponent::hitTestNote(int x, int y) const
     {
         // Recorded notes are drawn over the sequence's notes, so they are hit first.
         NoteRef sequenceHit;
-        for (const auto& [ref, note] : editableNotes().onTrack(activeTrackIndex))
+        for (const auto& [ref, note] : editableNotes().inClip(activeTrackIndex, activeClip))
         {
             int nx = tickToX(note.startTick);
             int ny = noteToY(note.noteNumber);
@@ -1663,6 +1721,28 @@ NoteRef PianoRollComponent::hitTestNote(int x, int y) const
             return sequenceHit;
     }
 
+    return {};
+}
+
+ClipId PianoRollComponent::otherClipAt(int x, int y) const
+{
+    if (!sequence || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks() ||
+        !selectedTrackIndices.contains(activeTrackIndex))
+        return {};
+
+    for (const auto& trackClip : sequence->getTrack(activeTrackIndex).getClips())
+    {
+        if (trackClip.getId() == activeClip)
+            continue;
+        for (const auto& stored : trackClip.getContent().notes)
+        {
+            const auto note = trackClip.toSongNote(stored);
+            const int nx = tickToX(note.startTick);
+            const int ny = noteToY(note.noteNumber);
+            if (x >= nx && x <= nx + noteWidth(note.duration) && y >= ny && y < ny + noteHeight)
+                return trackClip.getId();
+        }
+    }
     return {};
 }
 
@@ -1788,7 +1868,7 @@ std::vector<NoteRef> PianoRollComponent::findNotesInRect(const juce::Rectangle<i
     if (!sequence || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks())
         return result;
 
-    for (const auto& [ref, note] : editableNotes().onTrack(activeTrackIndex))
+    for (const auto& [ref, note] : editableNotes().inClip(activeTrackIndex, activeClip))
     {
         const int width = noteWidth(note.duration);
         juce::Rectangle<int> noteRect(tickToX(note.startTick), noteToY(note.noteNumber), width, noteHeight);

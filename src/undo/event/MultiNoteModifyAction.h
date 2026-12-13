@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model/MidiSequence.h"
+#include "undo/event/ClipSnapshot.h"
 #include "undo/event/NoteModification.h"
 #include <juce_data_structures/juce_data_structures.h>
 #include <vector>
@@ -14,17 +15,19 @@ public:
 
     bool perform() override
     {
+        snapshot.clear();
         MidiSequence::ChangeBatch batch(*sequence);
         for (const auto& m : mods)
+        {
+            snapshot.take(*sequence, m.clip);
             sequence->setNote(m.clip, m.noteIndex, m.after);
+        }
         return true;
     }
 
     bool undo() override
     {
-        MidiSequence::ChangeBatch batch(*sequence);
-        for (const auto& m : mods)
-            sequence->setNote(m.clip, m.noteIndex, m.before);
+        snapshot.restore(*sequence);
         return true;
     }
 
@@ -33,4 +36,5 @@ public:
 private:
     MidiSequence* sequence;
     std::vector<NoteModification> mods;
+    ClipSnapshot snapshot;
 };

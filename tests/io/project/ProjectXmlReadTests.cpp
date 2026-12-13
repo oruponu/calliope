@@ -173,7 +173,6 @@ TEST_CASE("a missing section is rejected", "[io][projectxml]")
                                                                       {"KeySignatures", "KeyMarks"},
                                                                       {"Chords", "Harmony"},
                                                                       {"Tracks", "Lanes"},
-                                                                      {"Clip", "Region"},
                                                                       {"Notes", "Nodes"},
                                                                       {"Events", "Happenings"}}));
     CAPTURE(from);
@@ -279,22 +278,18 @@ TEST_CASE("a ramp on a program change is rejected", "[io][projectxml]")
                                   R"(type="programChange" tick="0" data1="7" data2="0" ramp="1")")));
 }
 
-TEST_CASE("a track without exactly one clip is rejected", "[io][projectxml][clip]")
+TEST_CASE("a clip with a negative start, offset or length is rejected", "[io][projectxml][clip]")
 {
-    const auto clip = std::string(R"(<Clip start="0" length="1920" contentOffset="0"><Notes/><Events/></Clip>)");
-    const auto replacement = GENERATE_COPY(as<std::string>{}, "", clip + clip);
-    CAPTURE(replacement);
-    CHECK_FALSE(readText(replaced(validProject, clip, replacement)));
-}
-
-TEST_CASE("a clip that does not start at 0 or has a content offset is rejected", "[io][projectxml][clip]")
-{
-    const auto [from, to] =
-        GENERATE(table<std::string, std::string>({{R"(start="0")", R"(start="1920")"},
-                                                  {R"(contentOffset="0")", R"(contentOffset="480")"},
-                                                  {R"(length="1920")", R"(length="-1")"}}));
+    const auto [from, to] = GENERATE(table<std::string, std::string>({{R"(start="0")", R"(start="-1")"},
+                                                                      {R"(contentOffset="0")", R"(contentOffset="-1")"},
+                                                                      {R"(length="1920")", R"(length="-1")"}}));
     CAPTURE(to);
     CHECK_FALSE(readText(replaced(validProject, from, to)));
+}
+
+TEST_CASE("content that would sound before the song start is rejected", "[io][projectxml][clip]")
+{
+    CHECK_FALSE(readText(replaced(validProject, R"(contentOffset="0")", R"(contentOffset="480")")));
 }
 
 TEST_CASE("a clip saved shorter than its content loads grown to cover it", "[io][projectxml][clip]")
@@ -306,4 +301,63 @@ TEST_CASE("a clip saved shorter than its content loads grown to cover it", "[io]
     sequence.replaceContents(std::move(*loaded));
 
     CHECK(sequence.getTrack(0).getClips().front().getLength() == 1920);
+}
+
+TEST_CASE("A track without clips is read", "[io][projectxml][clip]")
+{
+    const auto loaded = readText(
+        replaced(validProject, R"(<Clip start="0" length="1920" contentOffset="0"><Notes/><Events/></Clip>)", ""));
+
+    REQUIRE(loaded);
+    REQUIRE(loaded->tracks.size() == 2);
+    CHECK(loaded->tracks[1].getClips().empty());
+}
+
+TEST_CASE("A track without clips stays without clips after loading", "[io][projectxml][clip]")
+{
+    auto loaded = readText(
+        replaced(validProject, R"(<Clip start="0" length="1920" contentOffset="0"><Notes/><Events/></Clip>)", ""));
+    REQUIRE(loaded);
+
+    MidiSequence sequence;
+    sequence.replaceContents(std::move(*loaded));
+
+    CHECK(sequence.getTrack(1).getClips().empty());
+}
+
+TEST_CASE("An empty clip of length 0 grows to the end of its bar on load", "[io][projectxml][clip]")
+{
+    auto loaded = readText(replaced(validProject, R"(<Clip start="0" length="1920" contentOffset="0"><Notes/>)",
+                                    R"(<Clip start="2000" length="0" contentOffset="0"><Notes/>)"));
+    REQUIRE(loaded);
+
+    MidiSequence sequence;
+    sequence.replaceContents(std::move(*loaded));
+
+    const auto& clip = sequence.getTrack(1).getClips().front();
+    CHECK(clip.getStart() == 2000);
+    CHECK(clip.getLength() == 1840);
+}
+
+TEST_CASE("Content outside a clip's range is covered on load", "[io][projectxml][clip]")
+{
+    const auto [clipStart, notes, start, length] = GENERATE(table<std::string, std::string, int, int>(
+        {{R"(<Clip start="3840" length="0" contentOffset="0">)",
+          R"(<Notes><Note tick="0" duration="480" key="60" velocity="100"/>)"
+          R"(<Note tick="2400" duration="480" key="62" velocity="100"/></Notes>)",
+          3840, 3840},
+         {R"(<Clip start="3840" length="1920" contentOffset="1920">)",
+          R"(<Notes><Note tick="0" duration="480" key="60" velocity="100"/></Notes>)", 1920, 3840}}));
+    CAPTURE(clipStart);
+    auto loaded =
+        readText(replaced(validProject, R"(<Clip start="0" length="1920" contentOffset="0"><Notes/><Events/></Clip>)",
+                          clipStart + notes + "<Events/></Clip>"));
+    REQUIRE(loaded);
+
+    MidiSequence sequence;
+    sequence.replaceContents(std::move(*loaded));
+
+    const auto& clip = sequence.getTrack(1).getClips().front();
+    CHECK(clip.getStart() == start);
+    CHECK(clip.getLength() == length);
 }

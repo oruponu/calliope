@@ -98,9 +98,8 @@ void NoteEditLauncher::legato()
         setup, legatoChoice.value_or(setup.defaultChoice()),
         [this](const NoteEditChoice& choice) -> std::optional<juce::String>
         {
-            auto edits =
-                NoteLegato::edits(pianoRoll.selectedEditableNotes(), pianoRoll.editableNotesOnTracksOfSelection(),
-                                  static_cast<LegatoMode>(choice.mode), choice.values[choice.mode]);
+            auto edits = NoteLegato::edits(pianoRoll.selectedEditableNotes(), pianoRoll.editableNotesInActiveClip(),
+                                           static_cast<LegatoMode>(choice.mode), choice.values[choice.mode]);
             pianoRoll.applyNoteEdits(edits, "Legato");
             legatoChoice = choice;
             return std::nullopt;

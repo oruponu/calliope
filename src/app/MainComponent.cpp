@@ -91,8 +91,11 @@ MainComponent::MainComponent()
         pianoRollPanel.getControllerLane().recordingLayerChanged();
         eventList.recordingLayerChanged();
     };
-    recorder.onCommitted = [this](const auto& committed)
-    { pianoRollPanel.getPianoRoll().recordedNotesCommitted(committed); };
+    recorder.onCommitted = [this](const auto& addedClips, const auto& committed)
+    {
+        activeClipLinks.recordedClipsAdded(addedClips);
+        pianoRollPanel.getPianoRoll().recordedNotesCommitted(committed);
+    };
     transportBar.setMetronomeActive(audio.getPlaybackEngine().isMetronomeEnabled());
 
     arrangementPanel.setGridDivision(pianoRollPanel.getGridDivision());
@@ -319,7 +322,7 @@ void MainComponent::getCommandInfo(juce::CommandID commandID, juce::ApplicationC
         break;
     case AppCommands::moveSelectionPrev:
     case AppCommands::moveSelectionNext:
-        result.setActive(focusedPanel == FocusPanel::PianoRoll && pianoRollPanel.hasNotesInActiveTrack());
+        result.setActive(focusedPanel == FocusPanel::PianoRoll && pianoRollPanel.hasNotesInActiveClip());
         break;
     case AppCommands::scrollViewUp:
     case AppCommands::scrollViewDown:

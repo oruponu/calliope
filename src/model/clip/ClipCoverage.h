@@ -1,11 +1,12 @@
 #pragma once
 
+#include "model/clip/ClipRange.h"
 #include "model/clip/MidiClip.h"
 #include "model/timeline/TimelineMap.h"
 
 namespace ClipCoverage
 {
-// The clip's length grown to reach the end of the bar holding its last content (a note's last sounding tick, an
-// event's tick), or the end of the bar holding its start when empty. Never shorter than the current length.
-int coveringLength(const MidiClip& clip, const TimelineMap& timeline);
+// The clip's range grown on either side to the bar boundaries around its content (a note's last sounding tick, an
+// event's tick), or to the end of the bar holding its start when empty. Never smaller than now.
+ClipRange covering(const MidiClip& clip, const TimelineMap& timeline);
 } // namespace ClipCoverage

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model/MidiSequence.h"
+#include "undo/event/ClipSnapshot.h"
 #include <juce_data_structures/juce_data_structures.h>
 
 class NoteDeleteAction : public juce::UndoableAction
@@ -12,14 +13,15 @@ public:
 
     bool perform() override
     {
-        deletedNote = sequence->getClip(clip).getContent().notes[static_cast<size_t>(noteIdx)];
+        snapshot.clear();
+        snapshot.take(*sequence, clip);
         sequence->removeNote(clip, noteIdx);
         return true;
     }
 
     bool undo() override
     {
-        sequence->insertNote(clip, noteIdx, deletedNote);
+        snapshot.restore(*sequence);
         return true;
     }
 
@@ -29,5 +31,5 @@ private:
     MidiSequence* sequence;
     ClipId clip;
     int noteIdx;
-    MidiNote deletedNote;
+    ClipSnapshot snapshot;
 };

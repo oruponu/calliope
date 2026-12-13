@@ -1,13 +1,14 @@
 #pragma once
 
 #include "model/MidiSequence.h"
+#include "undo/event/ClipSnapshot.h"
 #include <juce_data_structures/juce_data_structures.h>
 #include <vector>
 
 class MultiNoteAddAction : public juce::UndoableAction
 {
 public:
-    // Content ticks.
+    // Song ticks.
     MultiNoteAddAction(MidiSequence* seq, ClipId clipId, const std::vector<MidiNote>& notesToAdd)
         : sequence(seq), clip(clipId), notes(notesToAdd)
     {
@@ -15,6 +16,8 @@ public:
 
     bool perform() override
     {
+        snapshot.clear();
+        snapshot.take(*sequence, clip);
         addedStartIndex = static_cast<int>(sequence->getClip(clip).getContent().notes.size());
         MidiSequence::ChangeBatch batch(*sequence);
         for (const auto& note : notes)
@@ -24,9 +27,7 @@ public:
 
     bool undo() override
     {
-        MidiSequence::ChangeBatch batch(*sequence);
-        for (int i = static_cast<int>(notes.size()) - 1; i >= 0; --i)
-            sequence->removeNote(clip, addedStartIndex + i);
+        snapshot.restore(*sequence);
         return true;
     }
 
@@ -40,4 +41,5 @@ private:
     ClipId clip;
     std::vector<MidiNote> notes;
     int addedStartIndex = 0;
+    ClipSnapshot snapshot;
 };

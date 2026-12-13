@@ -1,9 +1,9 @@
 #include "engine/recording/HeldTakeNote.h"
 #include "model/clip/MidiClip.h"
-#include "model/track/OnlyClip.h"
 #include "session/EditableNotes.h"
 #include "support/MidiNoteTestHelpers.h"
 #include "support/NoteRefStringMaker.h"
+#include "support/OnlyClip.h"
 #include <catch2/catch_test_macros.hpp>
 #include <ranges>
 #include <vector>
@@ -27,9 +27,14 @@ MidiTrack trackWith(std::vector<MidiNote> notes)
     return track;
 }
 
-std::vector<NoteRef> refsOnTrack(const EditableNotes& notes, int trackIndex)
+std::vector<NoteRef> refsInClip(const EditableNotes& notes, int trackIndex, ClipId clip)
 {
-    return notes.onTrack(trackIndex) | std::views::keys | std::ranges::to<std::vector>();
+    return notes.inClip(trackIndex, clip) | std::views::keys | std::ranges::to<std::vector>();
+}
+
+ClipId clipOf(const MidiSequence& seq, int trackIndex)
+{
+    return onlyClip(seq.getTrack(trackIndex)).getId();
 }
 
 constexpr NoteRef recorded(int trackIndex, int id)
@@ -59,10 +64,10 @@ TEST_CASE("EditableNotes refers to a sequence note by its clip", "[edit][editabl
     const auto id = onlyClip(seq.getTrack(0)).getId();
     seq.addNote(id, {60, 100, 0, 100});
     const EditableNotes notes(seq, nullptr, 0);
-    const auto onTrack = notes.onTrack(0);
-    REQUIRE(onTrack.size() == 1);
-    CHECK(onTrack[0].first.clip == id);
-    CHECK(onTrack[0].first.noteIndex == 0);
+    const auto inClip = notes.inClip(0, id);
+    REQUIRE(inClip.size() == 1);
+    CHECK(inClip[0].first.clip == id);
+    CHECK(inClip[0].first.noteIndex == 0);
 }
 
 TEST_CASE("a recorded ref reads the recording layer by id", "[edit][editable-notes]")
@@ -119,7 +124,8 @@ TEST_CASE("a track lists its sequence notes, then its recorded notes, then its h
     layer.take[id] = {{{62, 80, 240, 120}}, {}, {7}};
     layer.held = {{id, 64, 70, 480, 9}};
     const EditableNotes notes(seq, &layer, 900);
-    CHECK(refsOnTrack(notes, 0) == std::vector<NoteRef>{sequenceNote(seq, 0, 0), recorded(0, 7), recorded(0, 9)});
+    CHECK(refsInClip(notes, 0, clipOf(seq, 0)) ==
+          std::vector<NoteRef>{sequenceNote(seq, 0, 0), recorded(0, 7), recorded(0, 9)});
 }
 
 TEST_CASE("another track's recorded notes are not listed", "[edit][editable-notes]")
@@ -131,8 +137,8 @@ TEST_CASE("another track's recorded notes are not listed", "[edit][editable-note
     layer.take[other] = {{{62, 80, 240, 120}}, {}, {7}};
     layer.held = {{other, 64, 70, 480, 9}};
     const EditableNotes notes(seq, &layer, 900);
-    CHECK(refsOnTrack(notes, 0).empty());
-    CHECK(refsOnTrack(notes, 1) == std::vector<NoteRef>{recorded(1, 7), recorded(1, 9)});
+    CHECK(refsInClip(notes, 0, clipOf(seq, 0)).empty());
+    CHECK(refsInClip(notes, 1, clipOf(seq, 1)) == std::vector<NoteRef>{recorded(1, 7), recorded(1, 9)});
 }
 
 TEST_CASE("notes are ordered by start, then pitch, then ref across both layers", "[edit][editable-notes]")
@@ -143,7 +149,7 @@ TEST_CASE("notes are ordered by start, then pitch, then ref across both layers",
     layer.take[id] = {{{60, 80, 480, 120}}, {}, {7}};
     layer.held = {{id, 55, 70, 240, 9}};
     const EditableNotes notes(seq, &layer, 1000);
-    CHECK(notes.inTimeOrder(0) ==
+    CHECK(notes.inTimeOrder(0, clipOf(seq, 0)) ==
           std::vector<NoteRef>{sequenceNote(seq, 0, 1), recorded(0, 9), recorded(0, 7), sequenceNote(seq, 0, 0)});
 }
 
@@ -161,4 +167,32 @@ TEST_CASE("only a recorded note whose key is still down is held", "[edit][editab
     CHECK_FALSE(notes.isHeld(sequenceNote(seq, 0, 0)));
     CHECK_FALSE(notes.isHeld(recorded(0, 10)));
     CHECK_FALSE(EditableNotes(seq, nullptr, 900).isHeld(recorded(0, 9)));
+}
+
+TEST_CASE("Only the given clip's notes are editable", "[edit][editable-notes]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const ClipId first = seq.addClip(0, MidiClip{0, 1920, 0, {{{60, 100, 0, 480}}, {}}});
+    const ClipId second = seq.addClip(0, MidiClip{1920, 1920, 0, {{{62, 100, 0, 480}, {64, 100, 480, 480}}, {}}});
+    const EditableNotes notes(seq, nullptr, 0);
+    const auto inSecond = notes.inClip(0, second);
+    REQUIRE(inSecond.size() == 2);
+    CHECK(inSecond[0] == std::pair{NoteRef{0, second, 0}, MidiNote{62, 100, 1920, 480}});
+    CHECK(inSecond[1] == std::pair{NoteRef{0, second, 1}, MidiNote{64, 100, 2400, 480}});
+    CHECK(refsInClip(notes, 0, first) == std::vector<NoteRef>{{0, first, 0}});
+}
+
+TEST_CASE("Recorded notes come with the clip's notes on their track", "[edit][editable-notes]")
+{
+    MidiSequence seq;
+    const TrackId id = seq.addTrack().getId();
+    const ClipId first = seq.addClip(0, MidiClip{0, 1920, 0, {{{60, 100, 0, 480}}, {}}});
+    const ClipId second = seq.addClip(0, MidiClip{1920, 1920, 0, {{{62, 100, 0, 480}}, {}}});
+    FakeLayer layer;
+    layer.take[id] = {{{62, 80, 240, 120}}, {}, {7}};
+    const EditableNotes notes(seq, &layer, 900);
+    CHECK(refsInClip(notes, 0, first) == std::vector<NoteRef>{{0, first, 0}, recorded(0, 7)});
+    CHECK(refsInClip(notes, 0, second) == std::vector<NoteRef>{{0, second, 0}, recorded(0, 7)});
+    CHECK(refsInClip(notes, 0, ClipId{}) == std::vector<NoteRef>{recorded(0, 7)});
 }

@@ -1,6 +1,8 @@
 #include "model/MidiSequence.h"
+#include "model/clip/ClipFlattening.h"
 #include "model/clip/MidiClip.h"
-#include "model/track/OnlyClip.h"
+#include "support/OnlyClip.h"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 #include <utility>
@@ -18,6 +20,21 @@ struct RecordingListener : MidiSequence::Listener
     void timelineMetadataChanged() override { calls.push_back("metadata"); }
     void sequenceReset() override { calls.push_back("reset"); }
 };
+
+MidiTrack trackWithClip(MidiClip clip)
+{
+    MidiTrack track;
+    track.addClip(std::move(clip));
+    return track;
+}
+
+std::vector<int> clipStarts(const MidiTrack& track)
+{
+    std::vector<int> starts;
+    for (const auto& clip : track.getClips())
+        starts.push_back(clip.getStart());
+    return starts;
+}
 } // namespace
 
 TEST_CASE("Every added track holds one clip with its own id", "[model][clip]")
@@ -52,7 +69,10 @@ TEST_CASE("Lengthening a note, replacing events and setting timed contents also 
     seq.setEvents(id, {{.tick = 4000, .data1 = 7, .data2 = 1}});
     CHECK(seq.getClip(id).getLength() == 5760);
     auto timed = seq.getTimedContents();
-    timed.tracks[0].notes.push_back({60, 100, 6000, 10});
+    auto notes = timed.tracks[0].clips[0].getContent().notes;
+    notes.push_back({60, 100, 6000, 10});
+    timed.tracks[0].clips[0] =
+        timed.tracks[0].clips[0].withContent({notes, timed.tracks[0].clips[0].getContent().events});
     seq.setTimedContents(timed);
     CHECK(seq.getClip(id).getLength() == 7680);
 }
@@ -75,7 +95,7 @@ TEST_CASE("setTimedContents measures the clip with the time signatures it sets",
     const auto id = onlyClip(seq.getTrack(0)).getId();
     auto timed = seq.getTimedContents();
     timed.timeSignatureChanges = {{0, 4, 4}, {1920, 3, 4}};
-    timed.tracks[0].notes = {{60, 100, 1920, 100}};
+    timed.tracks[0].clips[0] = timed.tracks[0].clips[0].withContent({.notes = {{60, 100, 1920, 100}}});
     seq.setTimedContents(timed);
     CHECK(seq.getClip(id).getLength() == 3360);
 }
@@ -141,15 +161,17 @@ TEST_CASE("locate follows a clip when tracks are reordered", "[model][clip]")
     CHECK(seq.locate(id)->trackIndex == 1);
 }
 
-TEST_CASE("replaceContents gives every track one clip with fresh ids", "[model][clip]")
+TEST_CASE("replaceContents gives each clip a fresh id and adds none", "[model][clip]")
 {
     MidiSequence seq;
     SequenceContents contents;
-    contents.tracks.resize(2);
+    contents.tracks.push_back(trackWithClip(MidiClip{}));
+    contents.tracks.push_back(trackWithClip(MidiClip{}));
+    contents.tracks.emplace_back();
     seq.replaceContents(std::move(contents));
-    CHECK(seq.getTrack(0).getClips().size() == 1);
-    CHECK(seq.getTrack(1).getClips().size() == 1);
+    CHECK(onlyClip(seq.getTrack(0)).getId() != ClipId{});
     CHECK(onlyClip(seq.getTrack(0)).getId() != onlyClip(seq.getTrack(1)).getId());
+    CHECK(seq.getTrack(2).getClips().empty());
 }
 
 TEST_CASE("Editing a clip's notes notifies its track", "[model][clip]")
@@ -161,4 +183,106 @@ TEST_CASE("Editing a clip's notes notifies its track", "[model][clip]")
     seq.addListener(&listener);
     seq.addNote(onlyClip(seq.getTrack(1)).getId(), {60, 100, 0, 100});
     CHECK(listener.calls == std::vector<std::string>{"notes 1"});
+}
+
+TEST_CASE("Adding a note before a clip's start grows the clip forward and keeps the other notes where they sound",
+          "[model][clip]")
+{
+    MidiSequence seq;
+    const auto id =
+        onlyClip(seq.addTrack(trackWithClip(MidiClip{3840, 1920, 0, {.notes = {{60, 100, 160, 100}}}}))).getId();
+    seq.addNote(id, {60, 100, 2000, 100});
+    const auto& clip = seq.getClip(id);
+    CHECK(clip.getStart() == 1920);
+    CHECK(clip.getLength() == 3840);
+    CHECK(clip.getContentOffset() == 0);
+    std::vector<int> starts;
+    for (const auto& note : ClipFlattening::playedNotes(seq.getTrack(0).getClips()))
+        starts.push_back(note.startTick);
+    CHECK(starts == std::vector<int>{2000, 4000});
+}
+
+TEST_CASE("addNote returns the note's index in the clip's content", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto id = onlyClip(seq.getTrack(0)).getId();
+    CHECK(seq.addNote(id, {60, 100, 0, 100}) == 0);
+    CHECK(seq.addNote(id, {62, 100, 0, 100}) == 1);
+}
+
+TEST_CASE("Clips stay ordered by start, then id", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack(trackWithClip(MidiClip{7680, 0, 0, {}}));
+    seq.addClip(0, MidiClip{3840, 0, 0, {}});
+    const auto first = seq.addClip(0, MidiClip{0, 0, 0, {}});
+    const auto second = seq.addClip(0, MidiClip{0, 0, 0, {}});
+    CHECK(clipStarts(seq.getTrack(0)) == std::vector<int>{0, 0, 3840, 7680});
+    CHECK(seq.getTrack(0).getClips()[0].getId() == first);
+    CHECK(seq.getTrack(0).getClips()[1].getId() == second);
+}
+
+TEST_CASE("A clip that grows forward moves to its new place in the order", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack(trackWithClip(MidiClip{1920, 0, 0, {}}));
+    const auto later = seq.addClip(0, MidiClip{5760, 0, 0, {}});
+    seq.addNote(later, {60, 100, 100, 100});
+    CHECK(seq.getTrack(0).getClips()[0].getId() == later);
+    CHECK(clipStarts(seq.getTrack(0)) == std::vector<int>{0, 1920});
+}
+
+TEST_CASE("An added clip gets a fresh id and covers its content", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto existing = onlyClip(seq.getTrack(0)).getId();
+    const auto id = seq.addClip(0, MidiClip{1920, 0, 0, {.notes = {{60, 100, 2000, 100}}}});
+    CHECK(id != ClipId{});
+    CHECK(id != existing);
+    CHECK(seq.getClip(id).getLength() == 3840);
+}
+
+TEST_CASE("A removed clip comes back with its id", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto id = seq.addClip(0, MidiClip{3840, 0, 0, {.notes = {{60, 100, 0, 100}}}});
+    const auto location = seq.locate(id);
+    const auto removed = seq.removeClip(id);
+    CHECK_FALSE(seq.locate(id).has_value());
+    seq.insertClip(0, removed);
+    CHECK(seq.locate(id)->trackIndex == location->trackIndex);
+    CHECK(seq.locate(id)->clipIndex == location->clipIndex);
+    CHECK(seq.getClip(id).getContent() == removed.getContent());
+}
+
+TEST_CASE("Restoring a clip puts back its range and content", "[model][clip]")
+{
+    MidiSequence seq;
+    const auto id =
+        onlyClip(seq.addTrack(trackWithClip(MidiClip{3840, 1920, 0, {.notes = {{60, 100, 160, 100}}}}))).getId();
+    const MidiClip before = seq.getClip(id);
+    seq.addNote(id, {60, 100, 2000, 100});
+    seq.restoreClip(before);
+    const auto& clip = seq.getClip(id);
+    CHECK(clip.getStart() == 3840);
+    CHECK(clip.getLength() == 1920);
+    CHECK(clip.getContentOffset() == 0);
+    CHECK(clip.getContent() == before.getContent());
+}
+
+TEST_CASE("Clip edits take song ticks in a clip that starts later", "[model][clip]")
+{
+    MidiSequence seq;
+    const auto id = onlyClip(seq.addTrack(trackWithClip(MidiClip{3840, 1920, 960, {}}))).getId();
+    seq.addNote(id, {60, 100, 4000, 100});
+    seq.insertEvent(id, 0, {.tick = 4100, .data1 = 7, .data2 = 1});
+    CHECK(seq.getClip(id).getContent().notes == std::vector<MidiNote>{{60, 100, 1120, 100}});
+    CHECK(seq.getClip(id).getContent().events[0].tick == 1220);
+    seq.setNote(id, 0, {60, 100, 4200, 100});
+    CHECK(seq.getClip(id).getContent().notes[0].startTick == 1320);
+    seq.setEvents(id, {{.tick = 3900, .data1 = 7, .data2 = 1}});
+    CHECK(seq.getClip(id).getContent().events[0].tick == 1020);
 }

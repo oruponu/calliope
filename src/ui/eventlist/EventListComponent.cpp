@@ -154,6 +154,15 @@ void EventListComponent::setActiveTrack(int index)
     rebuildList();
 }
 
+void EventListComponent::setActiveClip(ClipId clip)
+{
+    if (clip == activeClip)
+        return;
+    activeClip = clip;
+    clearSelection();
+    rebuildList();
+}
+
 void EventListComponent::refresh()
 {
     rebuildList();
@@ -701,11 +710,10 @@ bool EventListComponent::modifyEditedNote(const std::function<void(MidiNote&)>& 
     if (item.sourceIndex < 0 || item.sourceIndex >= static_cast<int>(notes.size()))
         return false;
 
-    const auto before = notes[static_cast<size_t>(item.sourceIndex)];
-    auto after = clip.toSongNote(before);
+    const auto before = clip.toSongNote(notes[static_cast<size_t>(item.sourceIndex)]);
+    auto after = before;
     change(after);
-    return undoHistory.perform(
-        new NoteModifyAction(sequence, item.clip, item.sourceIndex, before, clip.toContentNote(after)));
+    return undoHistory.perform(new NoteModifyAction(sequence, item.clip, item.sourceIndex, after));
 }
 
 std::optional<std::vector<MidiEvent>> EventListComponent::editedClipEvents() const
@@ -750,8 +758,7 @@ bool EventListComponent::replaceEditedEvents(ControllerPointEditResult result)
     const auto& clip = sequence->getClip(editedItem.clip);
     // Set first: the edit's rebuild finds the event by its new index to keep it on its row.
     const int previousIndex = std::exchange(editedItem.sourceIndex, *result.selected.begin());
-    if (undoHistory.perform(new ReplaceEventsAction(sequence, clip.getId(), clip.getContent().events,
-                                                    clip.toContentEvents(result.events))))
+    if (undoHistory.perform(new ReplaceEventsAction(sequence, clip.getId(), result.events)))
         return true;
     editedItem.sourceIndex = previousIndex;
     return false;
@@ -795,8 +802,9 @@ void EventListComponent::rebuildList()
         for (int row = range.getStart(); row < range.getEnd(); ++row)
             selectedRows.push_back(row);
 
-    auto rebuilt = sequence != nullptr ? EventListItems::build(*sequence, {activeTrack}, recordingLayer, dragPreview)
-                                       : std::vector<EventListItem>{};
+    auto rebuilt = sequence != nullptr
+                       ? EventListItems::build(*sequence, activeTrack, activeClip, recordingLayer, dragPreview)
+                       : std::vector<EventListItem>{};
     // The edited event stays on the editor's row until the edit ends, so the wheel stays over the editor.
     if (applyingEdit)
         rebuilt = EventListItems::withRowAt(std::move(rebuilt), editedItem, editedRow);

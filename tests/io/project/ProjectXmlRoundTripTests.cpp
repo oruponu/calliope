@@ -428,3 +428,24 @@ TEST_CASE("a MIDI import with a mid-bar time signature saves and reopens", "[io]
     REQUIRE(loaded);
     CHECK(loaded->timeline.getTimeSignatureChanges() == seq.getTimeline().getTimeSignatureChanges());
 }
+
+TEST_CASE("A project keeps a track's clips with their ranges through a save and load", "[io][projectxml][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack(MidiTrack{});
+    seq.addClip(0, MidiClip{0, 1920, 0, {{{60, 100, 0, 480}}, {}}});
+    seq.addClip(0, MidiClip{3840, 1920, 0, {{{62, 100, 0, 480}}, {}}});
+
+    const auto loaded = roundTrip(seq);
+
+    REQUIRE(loaded);
+    REQUIRE(loaded->tracks.size() == 1);
+    const auto& clips = loaded->tracks[0].getClips();
+    REQUIRE(clips.size() == 2);
+    CHECK(clips[0].getStart() == 0);
+    CHECK(clips[0].getLength() == 1920);
+    CHECK(clips[0].getContent().notes == std::vector<MidiNote>{{60, 100, 0, 480}});
+    CHECK(clips[1].getStart() == 3840);
+    CHECK(clips[1].getLength() == 1920);
+    CHECK(clips[1].getContent().notes == std::vector<MidiNote>{{62, 100, 0, 480}});
+}

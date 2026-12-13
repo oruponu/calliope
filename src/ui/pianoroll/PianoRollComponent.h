@@ -5,6 +5,8 @@
 #include "engine/recording/RecordingLayer.h"
 #include "engine/recording/RecordingLayerEditor.h"
 #include "model/MidiSequence.h"
+#include "model/clip/ClipId.h"
+#include "model/clip/MidiClip.h"
 #include "model/grid/GridDivision.h"
 #include "model/grid/TimelineGrid.h"
 #include "session/EditableNotes.h"
@@ -41,7 +43,7 @@ public:
     void setPlayheadTick(double tick);
     void setRecordingLayer(const RecordingLayer* layer, RecordingLayerEditor* editor);
     void recordingLayerChanged();
-    // Replaces the selected recorded notes with where the "Record" step added them.
+    // Replaces the selected recorded notes with where the "Record" step added them, while that is the active clip.
     void recordedNotesCommitted(const std::map<int, NoteRef>& committed);
     void setEditMode(EditMode mode);
     EditMode getEditMode() const;
@@ -62,8 +64,13 @@ public:
     std::function<void()> onZoomChanged;
     std::function<void(const juce::MouseEvent&, const juce::MouseWheelDetails&)> onRulerWheel;
     std::function<void(const juce::MouseEvent&, int deltaY)> onRulerDrag;
+    // Called when a note of another clip on the active track is clicked, or when added notes go in a clip other than
+    // the active one.
+    std::function<void(ClipId)> onActiveClipRequested;
 
     void setSelectedTracks(int activeIndex, const std::set<int>& selectedIndices);
+    // Only the active clip's notes (and the recorded notes) can be edited; the other clips' notes leave the selection.
+    void setActiveClip(ClipId clip);
     void setSelectedNotes(const std::set<NoteRef>& notes);
     void clearSelection();
     int getActiveTrackIndex() const;
@@ -87,10 +94,10 @@ public:
     bool hasSelectedNotes() const { return !selectedNotes.empty(); }
     const std::set<NoteRef>& getSelectedNotes() const { return selectedNotes; }
     std::vector<std::pair<NoteRef, MidiNote>> selectedEditableNotes() const;
-    std::vector<std::pair<NoteRef, MidiNote>> editableNotesOnTracksOfSelection() const;
+    std::vector<std::pair<NoteRef, MidiNote>> editableNotesInActiveClip() const;
     void applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName);
     void quantizeSelectedNotes();
-    bool hasNotesInActiveTrack() const;
+    bool hasNotesInActiveClip() const;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -150,6 +157,11 @@ private:
                           juce::Colour trackColour, bool isSelected);
     void drawActiveTrackNote(juce::Graphics& g, const juce::Rectangle<int>& clip, const MidiNote& note,
                              juce::Colour baseColour, bool isSelected, bool isDrum);
+    void drawFaintNote(juce::Graphics& g, const juce::Rectangle<int>& clip, const NoteRef& ref, juce::Colour baseColour,
+                       bool isDrum);
+    void drawActiveClipRange(juce::Graphics& g);
+    // Null while the active track doesn't hold activeClip.
+    const MidiClip* findActiveClip() const;
     EditableNotes editableNotes() const;
     MidiNote noteAt(const NoteRef& ref) const;
     LayeredNoteEdits noteEdits();
@@ -176,6 +188,8 @@ private:
     };
 
     NoteRef hitTestNote(int x, int y) const;
+    // The clip of the active track's other clip note under the point, else an empty id.
+    ClipId otherClipAt(int x, int y) const;
     int keyboardNoteAtPosition(int x, int y) const;
     ResizeEdge edgeAt(int x, const MidiNote& note) const;
 
@@ -192,6 +206,7 @@ private:
     double playheadTick = 0.0;
     std::set<int> selectedTrackIndices = {0};
     int activeTrackIndex = 0;
+    ClipId activeClip;
 
     bool isNoteSelected(const NoteRef& ref) const;
     std::vector<MidiNote> collectSelectedNotes() const;

@@ -21,6 +21,7 @@ public:
 
     void setSequence(MidiSequence* sequence);
     void setSelectedTracks(int activeIndex, const std::set<int>& selected);
+    void setActiveClip(ClipId clip);
     void setPlayheadTick(double tick);
     void setLoopRegion(bool enabled, int startTick, int endTick);
     // Scrolls so that middle C sits in the vertical centre of the visible notes.
@@ -40,7 +41,7 @@ public:
     bool canPaste() const;
     bool canSelectAll() const;
     bool hasSelectedNotes() const;
-    bool hasNotesInActiveTrack() const;
+    bool hasNotesInActiveClip() const;
     void cut();
     void deleteSelection();
     void copy();
@@ -49,7 +50,7 @@ public:
     void nudgeSelectedNotesPitch(int semitones);
     void moveSelectionToAdjacentNote(int direction);
     std::vector<std::pair<NoteRef, MidiNote>> selectedEditableNotes() const;
-    std::vector<std::pair<NoteRef, MidiNote>> editableNotesOnTracksOfSelection() const;
+    std::vector<std::pair<NoteRef, MidiNote>> editableNotesInActiveClip() const;
     void applyNoteEdits(const std::vector<NoteEdit>& edits, const juce::String& transactionName);
     void quantizeSelectedNotes();
     void clearSelections(); // Clears every selection in the piano roll and the controller lane, not just the notes.

@@ -3,17 +3,20 @@
 #include "edit/event/NoteRef.h"
 #include "engine/recording/Take.h"
 #include "model/MidiSequence.h"
+#include "model/clip/ClipId.h"
+#include "model/clip/MidiClip.h"
 #include "model/controller/ControllerPointConversion.h"
-#include "model/track/OnlyClip.h"
+#include "model/track/TrackId.h"
 #include <algorithm>
 #include <juce_data_structures/juce_data_structures.h>
+#include <limits>
 #include <map>
+#include <optional>
 #include <ranges>
 #include <utility>
 #include <vector>
 
-// The recorded notes are appended and the action is always performed on top of the history, so undo can remove
-// them by the positions perform used.
+// Puts each track's recorded notes and events in a new clip of its own, which may overlap the track's other clips.
 class RecordTakeAction : public juce::UndoableAction
 {
 public:
@@ -26,29 +29,25 @@ public:
     bool perform() override
     {
         MidiSequence::ChangeBatch batch(*sequence);
-        placements.clear();
-        for (const auto& [id, recorded] : take)
+        if (!performed)
         {
-            const int trackIndex = sequence->indexOf(id);
-            if (trackIndex < 0)
-                continue;
-
-            const auto& clip = onlyClip(sequence->getTrack(trackIndex));
-            const auto& content = clip.getContent();
-            Placement placement{id, clip.getId(), static_cast<int>(content.notes.size()),
-                                static_cast<int>(recorded.notes.size()), content.events};
-            for (const auto& note : recorded.notes)
-                sequence->addNote(placement.clip, clip.toContentNote(note));
-            if (!recorded.events.empty())
+            performed = true;
+            for (const auto& [id, recorded] : take)
             {
-                // Back to steps first, so a hold point after a recorded value holds that value instead.
-                auto merged = convertHoldsToSteps(placement.eventsBefore);
-                for (const auto& event : recorded.events)
-                    merged.push_back(clip.toContentEvent(event));
-                std::ranges::stable_sort(merged, {}, &MidiEvent::tick);
-                sequence->setEvents(placement.clip, convertStepsToPoints(merged));
+                const int trackIndex = sequence->indexOf(id);
+                if (trackIndex < 0 || recorded.empty())
+                    continue;
+                const ClipId clip = sequence->addClip(trackIndex, clipFor(recorded));
+                placements.push_back({id, clip, std::nullopt});
             }
-            placements.push_back(std::move(placement));
+            return true;
+        }
+        for (auto& placement : placements)
+        {
+            const int trackIndex = sequence->indexOf(placement.track);
+            if (trackIndex >= 0 && placement.removed.has_value())
+                sequence->insertClip(trackIndex, *placement.removed);
+            placement.removed.reset();
         }
         return true;
     }
@@ -56,15 +55,9 @@ public:
     bool undo() override
     {
         MidiSequence::ChangeBatch batch(*sequence);
-        for (const auto& placement : placements | std::views::reverse)
-        {
-            if (!sequence->locate(placement.clip).has_value())
-                continue;
-            if (!take.at(placement.track).events.empty())
-                sequence->setEvents(placement.clip, placement.eventsBefore);
-            for (int i = placement.numNotes - 1; i >= 0; --i)
-                sequence->removeNote(placement.clip, placement.firstNoteIndex + i);
-        }
+        for (auto& placement : placements | std::views::reverse)
+            if (sequence->locate(placement.clip).has_value())
+                placement.removed = sequence->removeClip(placement.clip);
         return true;
     }
 
@@ -85,9 +78,18 @@ public:
             const int trackIndex = sequence->indexOf(placement.track);
             const auto& ids = take.at(placement.track).noteIds;
             for (int i = 0; i < static_cast<int>(ids.size()); ++i)
-                committed[ids[static_cast<size_t>(i)]] = {trackIndex, placement.clip, placement.firstNoteIndex + i};
+                committed[ids[static_cast<size_t>(i)]] = {trackIndex, placement.clip, i};
         }
         return committed;
+    }
+
+    // After perform: the clip each recording track got.
+    std::map<TrackId, ClipId> getAddedClips() const
+    {
+        std::map<TrackId, ClipId> added;
+        for (const auto& placement : placements)
+            added[placement.track] = placement.clip;
+        return added;
     }
 
 private:
@@ -95,13 +97,31 @@ private:
     {
         TrackId track{};
         ClipId clip{};
-        int firstNoteIndex = 0;
-        int numNotes = 0;
-        // In content ticks.
-        std::vector<MidiEvent> eventsBefore;
+        // Between undo and redo.
+        std::optional<MidiClip> removed;
     };
+
+    // Starts at the bar of the first recorded tick; adding it grows it to the bar after the last.
+    MidiClip clipFor(const TakeTrack& recorded) const
+    {
+        int first = std::numeric_limits<int>::max();
+        for (const auto& note : recorded.notes)
+            first = std::min(first, note.startTick);
+        for (const auto& event : recorded.events)
+            first = std::min(first, event.tick);
+        const auto& timeline = sequence->getTimeline();
+        const int start = timeline.barStartToTick(timeline.tickToBarBeatTick(std::max(first, 0)).bar);
+
+        ClipContent content{recorded.notes, convertStepsToPoints(recorded.events)};
+        for (auto& note : content.notes)
+            note.startTick -= start;
+        for (auto& event : content.events)
+            event.tick -= start;
+        return MidiClip{start, 0, 0, std::move(content)};
+    }
 
     MidiSequence* sequence;
     Take take;
+    bool performed = false;
     std::vector<Placement> placements;
 };

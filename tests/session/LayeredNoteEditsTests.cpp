@@ -1,7 +1,7 @@
 #include "model/clip/MidiClip.h"
-#include "model/track/OnlyClip.h"
 #include "session/LayeredNoteEdits.h"
 #include "support/MidiNoteTestHelpers.h"
+#include "support/OnlyClip.h"
 #include "support/TrackContentTestHelpers.h"
 #include "undo/event/MultiNoteModifyAction.h"
 #include <catch2/catch_test_macros.hpp>
@@ -44,8 +44,7 @@ NoteRef sequenceNote(const MidiSequence& seq, int trackIndex, int noteIndex)
 void performUndoneMove(MidiSequence& seq, UndoHistory& history)
 {
     history.beginNewTransaction("Move Note");
-    history.perform(new MultiNoteModifyAction(
-        &seq, {{onlyClip(seq.getTrack(0)).getId(), 0, {60, 100, 0, 480}, {60, 100, 240, 480}}}));
+    history.perform(new MultiNoteModifyAction(&seq, {{onlyClip(seq.getTrack(0)).getId(), 0, {60, 100, 240, 480}}}));
     history.undo();
 }
 } // namespace

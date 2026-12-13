@@ -1,6 +1,5 @@
 #include "ui/eventlist/EventListItems.h"
 #include "model/controller/ControllerPointConversion.h"
-#include "model/track/OnlyClip.h"
 #include <algorithm>
 #include <iterator>
 #include <ranges>
@@ -75,7 +74,7 @@ EventListItem metaItem(const MetaEvent& event, int trackIndex, int sourceIndex)
 }
 } // namespace
 
-std::vector<EventListItem> EventListItems::build(const MidiSequence& sequence, const std::set<int>& tracks,
+std::vector<EventListItem> EventListItems::build(const MidiSequence& sequence, int activeTrack, ClipId activeClip,
                                                  const RecordingLayer* layer, const NoteDragPreview& preview)
 {
     const auto shown = [&preview](const NoteRef& ref, const MidiNote& note) -> const MidiNote&
@@ -85,65 +84,66 @@ std::vector<EventListItem> EventListItems::build(const MidiSequence& sequence, c
     };
 
     std::vector<EventListItem> items;
+    if (activeTrack < 0 || activeTrack >= sequence.getNumTracks())
+        return items;
 
-    for (const int trackIdx : tracks)
+    const auto& track = sequence.getTrack(activeTrack);
+    const auto& metaEvents = track.getMetaEvents();
+    for (int i = 0; i < static_cast<int>(metaEvents.size()); ++i)
+        items.push_back(metaItem(metaEvents[static_cast<size_t>(i)], activeTrack, i));
+    const auto& sysExEvents = track.getSysExEvents();
+    for (int i = 0; i < static_cast<int>(sysExEvents.size()); ++i)
+        items.push_back(sysExItem(sysExEvents[static_cast<size_t>(i)], activeTrack, i));
+
+    if (const int clipIndex = track.indexOfClip(activeClip); clipIndex >= 0)
     {
-        if (trackIdx < 0 || trackIdx >= sequence.getNumTracks())
-            continue;
-
-        const auto& track = sequence.getTrack(trackIdx);
-        const auto& metaEvents = track.getMetaEvents();
-        for (int i = 0; i < static_cast<int>(metaEvents.size()); ++i)
-            items.push_back(metaItem(metaEvents[static_cast<size_t>(i)], trackIdx, i));
-        const auto& clip = onlyClip(track);
+        const auto& clip = track.getClips()[static_cast<size_t>(clipIndex)];
         const auto& clipNotes = clip.getContent().notes;
         for (int i = 0; i < static_cast<int>(clipNotes.size()); ++i)
         {
-            const NoteRef ref{trackIdx, clip.getId(), i};
-            auto item = noteItem(shown(ref, clip.toSongNote(clipNotes[static_cast<size_t>(i)])), trackIdx, i);
-            item.clip = clip.getId();
+            const NoteRef ref{activeTrack, activeClip, i};
+            auto item = noteItem(shown(ref, clip.toSongNote(clipNotes[static_cast<size_t>(i)])), activeTrack, i);
+            item.clip = activeClip;
             items.push_back(item);
         }
-        const auto& sysExEvents = track.getSysExEvents();
-        for (int i = 0; i < static_cast<int>(sysExEvents.size()); ++i)
-            items.push_back(sysExItem(sysExEvents[static_cast<size_t>(i)], trackIdx, i));
         const auto& dragged = preview.draggedEvents;
         const auto events =
-            dragged.has_value() && dragged->trackIndex == trackIdx ? dragged->events : clip.songEvents();
+            dragged.has_value() && dragged->trackIndex == activeTrack ? dragged->events : clip.songEvents();
         const auto unsent = unsentControllerPoints(events);
         for (int i = 0; i < static_cast<int>(events.size()); ++i)
         {
             if (unsent[static_cast<size_t>(i)])
                 continue;
-            auto item = eventItem(events[static_cast<size_t>(i)], trackIdx, i);
-            item.clip = clip.getId();
-            items.push_back(item);
-        }
-
-        if (layer == nullptr)
-            continue;
-        const auto& take = layer->getTake();
-        const auto recorded = take.find(track.getId());
-        if (recorded == take.end())
-            continue;
-        for (const auto& event : recorded->second.events)
-        {
-            auto item = eventItem(event, trackIdx, -1);
-            item.isRecording = true;
-            items.push_back(item);
-        }
-        const auto& notes = recorded->second.notes;
-        const auto& ids = recorded->second.noteIds;
-        for (size_t i = 0; i < notes.size() && i < ids.size(); ++i)
-        {
-            auto item = noteItem(shown({trackIdx, ClipId{}, ids[i], NoteLayer::Recording}, notes[i]), trackIdx, ids[i]);
-            item.isRecording = true;
+            auto item = eventItem(events[static_cast<size_t>(i)], activeTrack, i);
+            item.clip = activeClip;
             items.push_back(item);
         }
     }
 
-    if (const auto& draft = preview.draftNote;
-        draft.has_value() && tracks.contains(draft->trackIndex) && draft->trackIndex < sequence.getNumTracks())
+    if (layer != nullptr)
+    {
+        const auto& take = layer->getTake();
+        if (const auto recorded = take.find(track.getId()); recorded != take.end())
+        {
+            for (const auto& event : recorded->second.events)
+            {
+                auto item = eventItem(event, activeTrack, -1);
+                item.isRecording = true;
+                items.push_back(item);
+            }
+            const auto& notes = recorded->second.notes;
+            const auto& ids = recorded->second.noteIds;
+            for (size_t i = 0; i < notes.size() && i < ids.size(); ++i)
+            {
+                auto item = noteItem(shown({activeTrack, ClipId{}, ids[i], NoteLayer::Recording}, notes[i]),
+                                     activeTrack, ids[i]);
+                item.isRecording = true;
+                items.push_back(item);
+            }
+        }
+    }
+
+    if (const auto& draft = preview.draftNote; draft.has_value() && draft->trackIndex == activeTrack)
     {
         auto item = noteItem(draft->note, draft->trackIndex, -1);
         item.isDraft = true;
@@ -155,8 +155,6 @@ std::vector<EventListItem> EventListItems::build(const MidiSequence& sequence, c
                      {
                          if (a.tick != b.tick)
                              return a.tick < b.tick;
-                         if (a.trackIndex != b.trackIndex)
-                             return a.trackIndex < b.trackIndex;
                          return a.kind < b.kind;
                      });
     return items;

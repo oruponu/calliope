@@ -339,25 +339,45 @@ TEST_CASE("meta events may share a tick but not go back in time", "[model][conte
     CHECK_FALSE(SequenceContentsRules::accepts(songBackwards));
 }
 
-TEST_CASE("a track holds exactly one clip", "[model][contentsrules][clip]")
+TEST_CASE("a track may hold any number of clips", "[model][contentsrules][clip]")
 {
     auto twoClips = validContents();
-    twoClips.tracks[0].addClip(MidiClip{0, 0, 0, {}});
-    CHECK_FALSE(SequenceContentsRules::accepts(twoClips));
+    twoClips.tracks[0].addClip(MidiClip{3840, 1920, 0, {{validNote}, {validEvent}}});
+    CHECK(SequenceContentsRules::accepts(twoClips));
 
     auto noClip = validContents();
     noClip.tracks[0] = MidiTrack{};
-    CHECK_FALSE(SequenceContentsRules::accepts(noClip));
+    CHECK(SequenceContentsRules::accepts(noClip));
 }
 
-TEST_CASE("a clip starts at the song's start, from its content's start, with no negative length",
-          "[model][contentsrules][clip]")
+TEST_CASE("a clip may start later and show its content from an offset", "[model][contentsrules][clip]")
+{
+    auto contents = validContents();
+    contents.tracks[0] = MidiTrack{};
+    contents.tracks[0].addClip(MidiClip{1920, 1920, 480, {{{60, 100, 480, 480}}, {{validEvent.type, 0, 7, 100}}}});
+    CHECK(SequenceContentsRules::accepts(contents));
+}
+
+TEST_CASE("a clip with a negative start, offset or length is rejected", "[model][contentsrules][clip]")
 {
     const auto [start, length, contentOffset] =
-        GENERATE(table<int, int, int>({{1920, 1920, 0}, {0, 1920, 480}, {0, -1, 0}}));
+        GENERATE(table<int, int, int>({{-1, 1920, 0}, {0, 1920, -1}, {0, -1, 0}}));
     CAPTURE(start, length, contentOffset);
     auto contents = validContents();
     contents.tracks[0] = MidiTrack{};
-    contents.tracks[0].addClip(MidiClip{start, length, contentOffset, {{validNote}, {validEvent}}});
+    contents.tracks[0].addClip(MidiClip{start, length, contentOffset, {}});
     CHECK_FALSE(SequenceContentsRules::accepts(contents));
+}
+
+TEST_CASE("content that would sound before the song start is rejected", "[model][contentsrules][clip]")
+{
+    auto note = validContents();
+    note.tracks[0] = MidiTrack{};
+    note.tracks[0].addClip(MidiClip{0, 1920, 480, {{{60, 100, 479, 1}}, {}}});
+    CHECK_FALSE(SequenceContentsRules::accepts(note));
+
+    auto event = validContents();
+    event.tracks[0] = MidiTrack{};
+    event.tracks[0].addClip(MidiClip{960, 1920, 1440, {{}, {{validEvent.type, 479, 7, 100}}}});
+    CHECK_FALSE(SequenceContentsRules::accepts(event));
 }

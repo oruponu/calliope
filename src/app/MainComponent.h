@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/ActiveClipLinks.h"
 #include "app/AudioMidiHost.h"
 #include "app/PlayheadLinks.h"
 #include "app/SelectionLinks.h"
@@ -118,8 +119,12 @@ private:
     EventListComponent eventList{document.getHistory()};
     PlayheadLinks playheadLinks{arrangementPanel,          pianoRollPanel, eventList, transportBar,
                                 audio.getPlaybackEngine(), *this};
+    ActiveClipLinks activeClipLinks{document.getSequence(), pianoRollPanel, eventList,
+                                    [this] { return arrangementPanel.getTrackList().getActiveTrackIndex(); },
+                                    [this] { return static_cast<int>(audio.getPlaybackEngine().getCurrentTick()); }};
     SelectionLinks selectionLinks{pianoRollPanel, eventList, arrangementPanel, [this]
                                   {
+                                      activeClipLinks.activeTrackChanged();
                                       midiThruSync.activeTrackChanged();
                                       recorder.activeTrackChanged();
                                   }};

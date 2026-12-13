@@ -1,0 +1,81 @@
+#include "app/ActiveClipLinks.h"
+#include "ui/eventlist/EventListComponent.h"
+#include "ui/pianoroll/PianoRollPanel.h"
+#include <utility>
+
+ActiveClipLinks::ActiveClipLinks(MidiSequence& sequenceRef, PianoRollPanel& pianoRollPanelRef,
+                                 EventListComponent& eventListRef, std::function<int()> activeTrackIndexSource,
+                                 std::function<int()> playheadTickSource)
+    : sequence(sequenceRef), pianoRollPanel(pianoRollPanelRef), eventList(eventListRef),
+      activeTrackIndex(std::move(activeTrackIndexSource)), playheadTick(std::move(playheadTickSource))
+{
+    sequence.addListener(this);
+    pianoRollPanel.getPianoRoll().onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
+    pianoRollPanel.getControllerLane().onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
+    triggerAsyncUpdate();
+}
+
+ActiveClipLinks::~ActiveClipLinks()
+{
+    sequence.removeListener(this);
+    cancelPendingUpdate();
+}
+
+void ActiveClipLinks::activeTrackChanged()
+{
+    update();
+}
+
+void ActiveClipLinks::requestActiveClip(ClipId clip)
+{
+    const int index = activeTrackIndex();
+    if (index < 0 || index >= sequence.getNumTracks())
+        return;
+    clips.remember(sequence.getTrack(index).getId(), clip);
+    update();
+}
+
+void ActiveClipLinks::recordedClipsAdded(const std::map<TrackId, ClipId>& addedClips)
+{
+    const int index = activeTrackIndex();
+    if (index < 0 || index >= sequence.getNumTracks())
+        return;
+    if (const auto it = addedClips.find(sequence.getTrack(index).getId()); it != addedClips.end())
+        requestActiveClip(it->second);
+}
+
+void ActiveClipLinks::notesChanged(int)
+{
+    triggerAsyncUpdate();
+}
+
+void ActiveClipLinks::tracksChanged()
+{
+    triggerAsyncUpdate();
+}
+
+void ActiveClipLinks::sequenceReset()
+{
+    // A loaded song may reuse the track ids.
+    clips = {};
+    triggerAsyncUpdate();
+}
+
+void ActiveClipLinks::handleAsyncUpdate()
+{
+    update();
+}
+
+void ActiveClipLinks::update()
+{
+    const int index = activeTrackIndex();
+    const bool hasTrack = index >= 0 && index < sequence.getNumTracks();
+    const ClipId clip = hasTrack ? clips.resolve(sequence, index, playheadTick()) : ClipId{};
+    if (clip == shownClip)
+        return;
+    shownClip = clip;
+    // The event list drops its selection on a change, and the piano roll keeps what is still editable.
+    eventList.setActiveClip(clip);
+    pianoRollPanel.setActiveClip(clip);
+    eventList.setSelectedNotes(pianoRollPanel.getPianoRoll().getSelectedNotes());
+}

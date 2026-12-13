@@ -1,7 +1,8 @@
 #include "edit/time/InsertSilence.h"
 #include "edit/time/AttributeMeta.h"
-#include "edit/time/LineCrossings.h"
+#include "edit/time/ClipCuts.h"
 #include "edit/time/TimeSignatureBars.h"
+#include "model/clip/MidiClip.h"
 #include "model/event/MidiEvent.h"
 #include <algorithm>
 #include <limits>
@@ -30,19 +31,6 @@ public:
             overflow = true;
         else
             value = static_cast<int>(shifted);
-    }
-
-    void note(MidiNote& n)
-    {
-        if (n.startTick < start)
-        {
-            if (static_cast<long long>(n.startTick) + n.duration > start)
-                n.duration = start - n.startTick;
-            return;
-        }
-        if (n.startTick + length + n.duration > intMax)
-            overflow = true;
-        tick(n.startTick);
     }
 
     template <typename T> void all(std::vector<T>& items)
@@ -82,42 +70,40 @@ template <typename T> void shiftUnlessKept(std::vector<T>& items, InsertShift& s
     std::ranges::stable_sort(items, {}, &T::tick);
 }
 
-std::vector<MidiEvent> shiftChannelEvents(const std::vector<MidiEvent>& events, InsertShift& shift, int start,
-                                          long long length)
+long long lastSongTick(const MidiClip& clip)
 {
-    const bool atSongStart = start == 0;
-    const auto crossings = lineCrossings(events, start, atSongStart);
+    long long last = clip.getEnd();
+    for (const auto& note : clip.getContent().notes)
+        last = std::max(last, static_cast<long long>(clip.toSongTick(note.startTick)) + note.duration);
+    for (const auto& event : clip.getContent().events)
+        last = std::max(last, static_cast<long long>(clip.toSongTick(event.tick)));
+    return last;
+}
 
-    std::vector<MidiEvent> kept;
-    std::vector<MidiEvent> moved;
-    for (auto event : events)
+// Clips from start on move back by length; a clip across start splits there, its back part moving with them.
+std::vector<MidiClip> insertIntoClips(const std::vector<MidiClip>& clips, int start, long long length, bool& overflow)
+{
+    std::vector<MidiClip> result;
+    for (const auto& clip : clips)
     {
-        if (event.tick < start || (atSongStart && event.tick == 0))
+        if (clip.getEnd() <= start && clip.getStart() < start)
         {
-            kept.push_back(event);
+            result.push_back(clip);
             continue;
         }
-        shift.tick(event.tick);
-        moved.push_back(event);
-    }
-
-    std::vector<MidiEvent> restarts;
-    for (const auto& crossing : crossings)
-    {
-        if (start > 0)
-            kept.push_back(crossing.point);
-        if (!crossing.nextAtTick)
+        const bool splits = clip.getStart() < start;
+        if (splits)
+            result.push_back(ClipCuts::before(clip, start));
+        const auto moving = splits ? ClipCuts::asNew(ClipCuts::from(clip, start)) : clip;
+        if (lastSongTick(moving) + length > intMax)
         {
-            auto restart = crossing.point;
-            restart.tick = static_cast<int>(start + length);
-            restarts.push_back(restart);
+            overflow = true;
+            continue;
         }
+        result.push_back(moving.withRange(static_cast<int>(moving.getStart() + length), moving.getLength(),
+                                          moving.getContentOffset()));
     }
-
-    std::vector<MidiEvent> result = std::move(kept);
-    result.insert(result.end(), restarts.begin(), restarts.end());
-    result.insert(result.end(), moved.begin(), moved.end());
-    std::ranges::stable_sort(result, {}, &MidiEvent::tick);
+    std::ranges::stable_sort(result, {}, &MidiClip::getStart);
     return result;
 }
 } // namespace
@@ -131,6 +117,7 @@ std::expected<TimedContents, TimeEditError> insertSilence(const TimedContents& b
     TimedContents result = before;
     InsertShift shift(start, length);
     const bool atSongStart = start == 0;
+    bool clipOverflow = false;
 
     shiftChanges(result.tempoChanges, shift, atSongStart);
     shiftChanges(result.timeSignatureChanges, shift, atSongStart);
@@ -139,15 +126,13 @@ std::expected<TimedContents, TimeEditError> insertSilence(const TimedContents& b
     shiftUnlessKept(result.metaEvents, shift, atSongStart, [](const MetaEvent& m) { return isAttributeMeta(m.type); });
     for (auto& track : result.tracks)
     {
-        for (auto& note : track.notes)
-            shift.note(note);
+        track.clips = insertIntoClips(track.clips, start, length, clipOverflow);
         shiftUnlessKept(track.sysExEvents, shift, atSongStart, [](const SysExEvent&) { return true; });
         shiftUnlessKept(track.metaEvents, shift, atSongStart,
                         [](const MetaEvent& m) { return isAttributeMeta(m.type); });
-        track.events = shiftChannelEvents(track.events, shift, start, length);
     }
 
-    if (shift.failed())
+    if (shift.failed() || clipOverflow)
         return std::unexpected(TimeEditError::TickOverflow);
     if (!timeSignaturesStartBars(result.timeSignatureChanges, result.ticksPerQuarterNote))
         return std::unexpected(TimeEditError::TimeSignatureOffBar);

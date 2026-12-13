@@ -40,6 +40,7 @@ target_compile_features(CalliopeModel PUBLIC cxx_std_23)
 target_link_libraries(CalliopeModel PRIVATE juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
 add_library(CalliopeEdit STATIC
+    src/edit/clip/ClipPlacement.cpp
     src/edit/controller/ChannelEventEdits.cpp
     src/edit/controller/ControllerPointEdits.cpp
     src/edit/controller/ProgramChangeEdits.cpp
@@ -51,6 +52,7 @@ add_library(CalliopeEdit STATIC
     src/edit/event/NoteVelocityEdit.cpp
     src/edit/harmony/ChordTrackEdits.cpp
     src/edit/harmony/KeySignatureEdits.cpp
+    src/edit/time/ClipCuts.cpp
     src/edit/time/DeleteTime.cpp
     src/edit/time/InsertSilence.cpp
     src/edit/time/LineCrossings.cpp
@@ -77,6 +79,7 @@ juce_add_binary_data(CalliopeData
 )
 
 target_sources(Calliope PRIVATE
+    src/app/ActiveClipLinks.cpp
     src/app/AudioMidiHost.cpp
     src/app/Main.cpp
     src/app/MainComponent.cpp
@@ -131,6 +134,7 @@ target_sources(Calliope PRIVATE
     src/plugin/PluginStateChangeWatcher.cpp
     src/plugin/PluginSyncPlan.cpp
     src/plugin/VstPluginHost.cpp
+    src/session/ActiveClips.cpp
     src/session/EditableNotes.cpp
     src/session/LayeredNoteEdits.cpp
     src/session/MidiThruSync.cpp

@@ -4,6 +4,7 @@
 #include "edit/event/NoteRef.h"
 #include "engine/recording/RecordingLayer.h"
 #include "model/MidiSequence.h"
+#include "model/clip/ClipId.h"
 #include "model/controller/ControllerKind.h"
 #include "model/event/MidiNote.h"
 #include "ui/drag/NoteDragPreview.h"
@@ -27,6 +28,8 @@ public:
 
     void setSequence(MidiSequence* seq);
     void setActiveTrack(int index);
+    // Lists the active clip's notes and events; the selection is cleared.
+    void setActiveClip(ClipId clip);
     void refresh();
     void setPlayheadTick(double tick);
     void setSelectedNotes(const std::set<NoteRef>& selected);
@@ -110,6 +113,7 @@ private:
     MidiSequence* sequence = nullptr;
     const RecordingLayer* recordingLayer = nullptr;
     int activeTrack = 0;
+    ClipId activeClip;
     std::vector<EventListItem> items;
     NoteDragPreview dragPreview;
 

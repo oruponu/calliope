@@ -100,6 +100,28 @@ std::vector<MidiEvent> MidiClip::toContentEvents(const std::vector<MidiEvent>& e
     return converted;
 }
 
+bool MidiClip::operator==(const MidiClip& other) const
+{
+    return id == other.id && start == other.start && length == other.length && contentOffset == other.contentOffset &&
+           *content == *other.content;
+}
+
+MidiClip MidiClip::withRange(int newStart, int newLength, int newContentOffset) const
+{
+    auto copy = *this;
+    copy.start = newStart;
+    copy.length = newLength;
+    copy.contentOffset = newContentOffset;
+    return copy;
+}
+
+MidiClip MidiClip::withContent(ClipContent newContent) const
+{
+    auto copy = *this;
+    copy.content = std::make_shared<ClipContent>(std::move(newContent));
+    return copy;
+}
+
 ClipContent& MidiClip::editContent()
 {
     if (content.use_count() > 1)

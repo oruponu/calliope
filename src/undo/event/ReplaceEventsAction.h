@@ -3,6 +3,7 @@
 #include "model/MidiSequence.h"
 #include "model/clip/ClipId.h"
 #include "undo/UndoHistory.h"
+#include "undo/event/ClipSnapshot.h"
 #include <juce_data_structures/juce_data_structures.h>
 #include <utility>
 #include <vector>
@@ -10,34 +11,42 @@
 class ReplaceEventsAction : public juce::UndoableAction
 {
 public:
-    // The events are in content ticks.
-    ReplaceEventsAction(MidiSequence* seq, ClipId clipId, std::vector<MidiEvent> before, std::vector<MidiEvent> after)
-        : sequence(seq), clip(clipId), before(std::move(before)), after(std::move(after))
+    // The events are in song ticks.
+    ReplaceEventsAction(MidiSequence* seq, ClipId clipId, std::vector<MidiEvent> after)
+        : sequence(seq), clip(clipId), after(std::move(after))
     {
     }
 
-    bool perform() override { return replaceWith(after); }
-    bool undo() override { return replaceWith(before); }
-    int getSizeInUnits() override { return 1; }
-
-private:
-    bool replaceWith(const std::vector<MidiEvent>& events)
+    bool perform() override
     {
         if (!sequence->locate(clip).has_value())
             return false;
-        sequence->setEvents(clip, events);
+        snapshot.clear();
+        snapshot.take(*sequence, clip);
+        sequence->setEvents(clip, after);
         return true;
     }
 
+    bool undo() override
+    {
+        if (!sequence->locate(clip).has_value())
+            return false;
+        snapshot.restore(*sequence);
+        return true;
+    }
+
+    int getSizeInUnits() override { return 1; }
+
+private:
     MidiSequence* sequence;
     ClipId clip;
-    std::vector<MidiEvent> before;
     std::vector<MidiEvent> after;
+    ClipSnapshot snapshot;
 };
 
 inline void performReplaceEvents(UndoHistory& undoHistory, MidiSequence* sequence, const juce::String& transactionName,
-                                 ClipId clip, std::vector<MidiEvent> before, std::vector<MidiEvent> after)
+                                 ClipId clip, std::vector<MidiEvent> after)
 {
     undoHistory.beginNewTransaction(transactionName);
-    undoHistory.perform(new ReplaceEventsAction(sequence, clip, std::move(before), std::move(after)));
+    undoHistory.perform(new ReplaceEventsAction(sequence, clip, std::move(after)));
 }

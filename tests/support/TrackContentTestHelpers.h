@@ -6,7 +6,7 @@
 #include "model/event/MidiEvent.h"
 #include "model/event/MidiNote.h"
 #include "model/track/MidiTrack.h"
-#include "model/track/OnlyClip.h"
+#include "support/OnlyClip.h"
 #include <utility>
 #include <vector>
 
