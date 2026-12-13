@@ -194,6 +194,11 @@ void ArrangementPanel::setLoopRegion(bool enabled, int startTick, int endTick)
     lanes.setLoopRegion(enabled, startTick, endTick);
 }
 
+void ArrangementPanel::setActiveClip(ClipId clip)
+{
+    lanes.setActiveClip(clip);
+}
+
 void ArrangementPanel::setGridDivision(GridDivision division)
 {
     geometry.setGridDivision(division);

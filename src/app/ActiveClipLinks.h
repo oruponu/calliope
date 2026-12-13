@@ -8,18 +8,20 @@
 #include <juce_events/juce_events.h>
 #include <map>
 
+class ArrangementPanel;
 class EventListComponent;
 class PianoRollPanel;
 
-// Passes the active track's active clip to the piano roll panel and the event list. Sequence changes resolve it again
-// on the next message loop pass: track edits notify inside the undoable action, before the track list has re-pointed
-// its active index.
+// Passes the active track's active clip to the piano roll panel, the event list and the arrangement. Sequence changes
+// resolve it again on the next message loop pass: track edits notify inside the undoable action, before the track list
+// has re-pointed its active index.
 class ActiveClipLinks : private MidiSequence::Listener, private juce::AsyncUpdater
 {
 public:
-    // Sets the piano roll's and the controller lane's onActiveClipRequested.
+    // Sets the piano roll's, the controller lane's and the arrangement's onActiveClipRequested.
     ActiveClipLinks(MidiSequence& sequence, PianoRollPanel& pianoRollPanel, EventListComponent& eventList,
-                    std::function<int()> activeTrackIndex, std::function<int()> playheadTick);
+                    ArrangementPanel& arrangementPanel, std::function<int()> activeTrackIndex,
+                    std::function<int()> playheadTick);
     ~ActiveClipLinks() override;
 
     ActiveClipLinks(const ActiveClipLinks&) = delete;
@@ -41,6 +43,7 @@ private:
     MidiSequence& sequence;
     PianoRollPanel& pianoRollPanel;
     EventListComponent& eventList;
+    ArrangementPanel& arrangementPanel;
     std::function<int()> activeTrackIndex;
     std::function<int()> playheadTick;
     ActiveClips clips;

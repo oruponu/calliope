@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model/MidiSequence.h"
+#include "model/clip/ClipId.h"
 #include "model/grid/GridDivision.h"
 #include "ui/arrangement/ArrangementLanes.h"
 #include "ui/arrangement/PendingDoubleClick.h"
@@ -34,6 +35,7 @@ public:
     void setSelectedTracks(int activeIndex, const std::set<int>& selected);
     void setPlayheadTick(double tick);
     void setLoopRegion(bool enabled, int startTick, int endTick);
+    void setActiveClip(ClipId clip);
     void setGridDivision(GridDivision division);
     void setSnapEnabled(bool enabled);
     void scrollToPlayhead(int tick);
@@ -61,6 +63,7 @@ public:
     std::function<void(int startTick, int endTick)> onLoopRegionChanged;
     std::function<void()> onTimeSignaturePreviewChanged;
     std::function<void(int tick)> onEditRequested;
+    std::function<void(ClipId clip)> onActiveClipRequested;
 
     void resized() override;
     void paintOverChildren(juce::Graphics& g) override;

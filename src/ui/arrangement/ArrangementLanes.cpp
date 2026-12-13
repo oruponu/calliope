@@ -60,6 +60,14 @@ void ArrangementLanes::setLoopRegion(bool enabled, int startTick, int endTick)
     repaint();
 }
 
+void ArrangementLanes::setActiveClip(ClipId clip)
+{
+    if (clip == activeClip)
+        return;
+    activeClip = clip;
+    repaint();
+}
+
 int ArrangementLanes::laneX(int tick) const
 {
     return geometry.tickToX(tick) - geometry.timelineStartX();
@@ -110,7 +118,7 @@ void ArrangementLanes::paint(juce::Graphics& g)
     const auto clip = g.getClipBounds();
     drawRows(g, clip);
     drawGridLines(g, clip);
-    drawNotes(g, clip);
+    drawClips(g, clip);
     drawLoopRegion(g, clip);
     drawPlayhead(g, clip);
 }
@@ -206,42 +214,63 @@ void ArrangementLanes::drawGridLines(juce::Graphics& g, juce::Rectangle<int> cli
     }
 }
 
-void ArrangementLanes::drawNotes(juce::Graphics& g, juce::Rectangle<int> clip)
+void ArrangementLanes::drawClips(juce::Graphics& g, juce::Rectangle<int> area)
 {
     constexpr float rowHeight = static_cast<float>(TrackRowMetrics::trackRowHeight);
+    constexpr float clipInset = 3.0f;
     constexpr float padding = 6.0f;
-    const int firstRow = std::max(0, clip.getY() / TrackRowMetrics::trackRowHeight);
-    const int lastRow = std::min(sequence->getNumTracks() - 1, clip.getBottom() / TrackRowMetrics::trackRowHeight);
+    const int firstRow = std::max(0, area.getY() / TrackRowMetrics::trackRowHeight);
+    const int lastRow = std::min(sequence->getNumTracks() - 1, area.getBottom() / TrackRowMetrics::trackRowHeight);
 
     for (int i = firstRow; i <= lastRow; ++i)
     {
-        const auto notes = ClipFlattening::playedNotes(sequence->getTrack(i).getClips());
-        const auto range = pitchRange(notes);
-        const auto span = noteSpan(notes);
-        if (!range || !span)
-            continue;
-
+        const auto& clips = sequence->getTrack(i).getClips();
+        // The whole track's pitches, so that a pitch sits at the same height in every clip.
+        const auto range = pitchRange(ClipFlattening::playedNotes(clips));
         const float rowTop = static_cast<float>(i) * rowHeight;
         const float audibleFactor = isTrackAudible(*sequence, i) ? 1.0f : 0.35f;
         const auto colour = TrackColours::getColour(i);
-        const float thickness = laneNoteThickness(*range, rowHeight, padding);
 
-        const float spanX = static_cast<float>(laneX(span->startTick));
-        const float spanRight = static_cast<float>(laneX(span->endTick));
-        g.setColour(colour.withMultipliedAlpha(0.18f * audibleFactor));
-        g.fillRoundedRectangle(spanX, rowTop + padding, std::max(1.0f, spanRight - spanX), rowHeight - padding * 2.0f,
-                               3.0f);
-
-        g.setColour(colour.withMultipliedAlpha(0.9f * audibleFactor));
-        for (const auto& note : notes)
+        for (const auto& clip : clips)
         {
-            const int x1 = laneX(note.startTick);
-            const int x2 = laneX(note.endTick());
-            if (x2 < clip.getX() || x1 > clip.getRight())
+            const int x1 = laneX(clip.getStart());
+            const int x2 = laneX(clip.getEnd());
+            if (x2 < area.getX() || x1 > area.getRight())
                 continue;
-            const float centreY = rowTop + laneNoteCentreY(note.noteNumber, *range, rowHeight, padding);
-            g.fillRect(static_cast<float>(x1), centreY - thickness / 2.0f, static_cast<float>(std::max(1, x2 - x1)),
-                       thickness);
+
+            const juce::Rectangle<float> box{static_cast<float>(x1), rowTop + clipInset,
+                                             static_cast<float>(std::max(1, x2 - x1)), rowHeight - clipInset * 2.0f};
+            const float fillAlpha = clip.getId() == activeClip ? 0.35f : 0.18f;
+            g.setColour(colour.withMultipliedAlpha(fillAlpha * audibleFactor));
+            g.fillRect(box);
+
+            if (range)
+            {
+                const float thickness = laneNoteThickness(*range, rowHeight, padding);
+                g.setColour(colour.withMultipliedAlpha(0.9f * audibleFactor));
+                for (const auto& note : ClipFlattening::playedNotes({clip}))
+                {
+                    const int noteX1 = laneX(note.startTick);
+                    const int noteX2 = laneX(note.endTick());
+                    if (noteX2 < area.getX() || noteX1 > area.getRight())
+                        continue;
+                    const float centreY = rowTop + laneNoteCentreY(note.noteNumber, *range, rowHeight, padding);
+                    g.fillRect(static_cast<float>(noteX1), centreY - thickness / 2.0f,
+                               static_cast<float>(std::max(1, noteX2 - noteX1)), thickness);
+                }
+            }
+
+            // The edge tells overlapping clips apart.
+            if (selectedClips.contains(clip.getId()))
+            {
+                g.setColour(calliope::theme::text::t1);
+                g.drawRect(box, 2.0f);
+            }
+            else
+            {
+                g.setColour(colour.withMultipliedAlpha(0.5f * audibleFactor));
+                g.drawRect(box, 1.0f);
+            }
         }
     }
 }

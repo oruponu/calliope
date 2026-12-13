@@ -4,22 +4,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
 
-TEST_CASE("no notes give no pitch range or span", "[ui][arrangement]")
+TEST_CASE("no notes give no pitch range", "[ui][arrangement]")
 {
     CHECK_FALSE(pitchRange({}).has_value());
-    CHECK_FALSE(noteSpan({}).has_value());
 }
 
 TEST_CASE("the pitch range spans the lowest and highest notes", "[ui][arrangement]")
 {
     const std::vector<MidiNote> notes{{64, 100, 0, 120}, {48, 100, 240, 120}, {72, 100, 480, 120}};
     CHECK(pitchRange(notes) == PitchRange{48, 72});
-}
-
-TEST_CASE("the span ends at the latest note end, not the last note's", "[ui][arrangement]")
-{
-    const std::vector<MidiNote> notes{{60, 100, 0, 1920}, {62, 100, 480, 120}};
-    CHECK(noteSpan(notes) == TickSpan{0, 1920});
 }
 
 TEST_CASE("the highest note sits at the top padding and the lowest at the bottom", "[ui][arrangement]")

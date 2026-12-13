@@ -119,7 +119,10 @@ private:
     EventListComponent eventList{document.getHistory()};
     PlayheadLinks playheadLinks{arrangementPanel,          pianoRollPanel, eventList, transportBar,
                                 audio.getPlaybackEngine(), *this};
-    ActiveClipLinks activeClipLinks{document.getSequence(), pianoRollPanel, eventList,
+    ActiveClipLinks activeClipLinks{document.getSequence(),
+                                    pianoRollPanel,
+                                    eventList,
+                                    arrangementPanel,
                                     [this] { return arrangementPanel.getTrackList().getActiveTrackIndex(); },
                                     [this] { return static_cast<int>(audio.getPlaybackEngine().getCurrentTick()); }};
     SelectionLinks selectionLinks{pianoRollPanel, eventList, arrangementPanel, [this]

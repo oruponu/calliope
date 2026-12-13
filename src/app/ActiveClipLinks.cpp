@@ -1,17 +1,20 @@
 #include "app/ActiveClipLinks.h"
+#include "ui/arrangement/ArrangementPanel.h"
 #include "ui/eventlist/EventListComponent.h"
 #include "ui/pianoroll/PianoRollPanel.h"
 #include <utility>
 
 ActiveClipLinks::ActiveClipLinks(MidiSequence& sequenceRef, PianoRollPanel& pianoRollPanelRef,
-                                 EventListComponent& eventListRef, std::function<int()> activeTrackIndexSource,
-                                 std::function<int()> playheadTickSource)
+                                 EventListComponent& eventListRef, ArrangementPanel& arrangementPanelRef,
+                                 std::function<int()> activeTrackIndexSource, std::function<int()> playheadTickSource)
     : sequence(sequenceRef), pianoRollPanel(pianoRollPanelRef), eventList(eventListRef),
-      activeTrackIndex(std::move(activeTrackIndexSource)), playheadTick(std::move(playheadTickSource))
+      arrangementPanel(arrangementPanelRef), activeTrackIndex(std::move(activeTrackIndexSource)),
+      playheadTick(std::move(playheadTickSource))
 {
     sequence.addListener(this);
     pianoRollPanel.getPianoRoll().onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
     pianoRollPanel.getControllerLane().onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
+    arrangementPanel.onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
     triggerAsyncUpdate();
 }
 
@@ -77,5 +80,6 @@ void ActiveClipLinks::update()
     // The event list drops its selection on a change, and the piano roll keeps what is still editable.
     eventList.setActiveClip(clip);
     pianoRollPanel.setActiveClip(clip);
+    arrangementPanel.setActiveClip(clip);
     eventList.setSelectedNotes(pianoRollPanel.getPianoRoll().getSelectedNotes());
 }

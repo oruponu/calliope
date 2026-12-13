@@ -14,19 +14,6 @@ std::optional<PitchRange> pitchRange(const std::vector<MidiNote>& notes)
     return range;
 }
 
-std::optional<TickSpan> noteSpan(const std::vector<MidiNote>& notes)
-{
-    if (notes.empty())
-        return std::nullopt;
-    TickSpan span{notes.front().startTick, notes.front().endTick()};
-    for (const auto& note : notes)
-    {
-        span.startTick = std::min(span.startTick, note.startTick);
-        span.endTick = std::max(span.endTick, note.endTick());
-    }
-    return span;
-}
-
 float laneNoteCentreY(int noteNumber, PitchRange range, float rowHeight, float padding)
 {
     if (range.lowest == range.highest)
