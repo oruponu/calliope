@@ -166,6 +166,7 @@ target_sources(Calliope PRIVATE
     src/ui/noteedit/NoteEditLauncher.cpp
     src/ui/noteedit/NoteEditValueText.cpp
     src/ui/noteedit/NoteLengthPresets.cpp
+    src/ui/pianoroll/ClipScrollTarget.cpp
     src/ui/pianoroll/ContentBeats.cpp
     src/ui/pianoroll/ControllerLaneComponent.cpp
     src/ui/pianoroll/ControllerValueEditor.cpp

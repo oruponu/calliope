@@ -3,6 +3,7 @@
 #include "model/MidiSequence.h"
 #include "model/clip/ClipId.h"
 #include "ui/arrangement/ClipBand.h"
+#include "ui/arrangement/FirstClipPress.h"
 #include "ui/pianoroll/DisplayedTimeline.h"
 #include "ui/pianoroll/TimelineGeometry.h"
 #include <functional>
@@ -30,6 +31,8 @@ public:
     std::function<void()> onRowReleased;
     std::function<void()> onOtherPress;
     std::function<void(int row, int tick)> onRowDoubleClicked;
+    // sameAsFirstPress tells whether the double-click hit the clip its first press did.
+    std::function<void(int row, ClipId clip, bool sameAsFirstPress)> onClipDoubleClicked;
     std::function<void(ClipId clip)> onActiveClipRequested;
     // A command press on a clip changed the clip selection; added tells whether it took the clip in.
     std::function<void(int row, bool added)> onClipCommandPressed;
@@ -73,6 +76,7 @@ private:
     std::optional<ClipId> pressedClip;
     bool selectClipAloneOnRelease = false;
     std::optional<ClipBand> band;
+    std::optional<FirstClipPress> firstClipPress;
     double playheadTick = 0.0;
     bool loopEnabled = false;
     int loopStartTick = 0;

@@ -50,6 +50,7 @@ target_sources(CalliopeTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/export/AudioExportTexts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/noteedit/NoteEditValueText.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/noteedit/NoteLengthPresets.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/pianoroll/ClipScrollTarget.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/pianoroll/ContentBeats.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/time/TimeRangeInput.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/tracklist/TrackRowSelection.cpp
@@ -187,6 +188,7 @@ target_sources(CalliopeTests PRIVATE
     ui/noteedit/NoteEditDialogSetupTests.cpp
     ui/noteedit/NoteEditValueTextTests.cpp
     ui/noteedit/NoteLengthPresetsTests.cpp
+    ui/pianoroll/ClipScrollTargetTests.cpp
     ui/pianoroll/ContentBeatsTests.cpp
     ui/pianoroll/ControllerLaneScaleTests.cpp
     ui/pianoroll/DragValueTipTests.cpp

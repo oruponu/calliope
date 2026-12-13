@@ -1,10 +1,13 @@
 #include "ui/pianoroll/PianoRollPanel.h"
+#include "model/clip/ClipFlattening.h"
+#include "ui/pianoroll/ClipScrollTarget.h"
 #include "ui/pianoroll/EmptyAreaContextMenu.h"
 #include "ui/pianoroll/NoteContextMenu.h"
 #include "ui/pianoroll/strips/RulerStrip.h"
 #include "ui/widgets/PassFocusUpTraverser.h"
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 PianoRollPanel::PianoRollPanel(UndoHistory& historyRef, EditClipboard& clipboardRef,
                                DisplayedTimeline& displayedTimelineRef,
@@ -240,6 +243,32 @@ void PianoRollPanel::scrollTickIntoView(int tick)
 
         viewport.setViewPosition(desiredX, viewport.getViewPositionY());
     }
+}
+
+void PianoRollPanel::scrollClipIntoView(const MidiClip& clip)
+{
+    const int newX = clipViewX(pianoRoll.tickToX(clip.getStart()), pianoRoll.tickToX(clip.getEnd()),
+                               viewport.getViewPositionX(), viewport.getViewWidth(), PianoRollComponent::keyboardWidth);
+    while (newX + viewport.getViewWidth() > pianoRoll.getWidth())
+        pianoRoll.extendContent();
+    controllerLane.setContentBeats(pianoRoll.getContentBeats());
+
+    // Only the notes inside the new horizontal view can show, unless none of the clip's notes are there.
+    const int left = newX + PianoRollComponent::keyboardWidth;
+    const int right = newX + viewport.getViewWidth();
+    std::vector<int> allTops;
+    std::vector<int> shownTops;
+    for (const auto& note : ClipFlattening::playedNotes({clip}))
+    {
+        const int top = pianoRoll.noteToY(note.noteNumber);
+        allTops.push_back(top);
+        if (pianoRoll.tickToX(note.startTick) < right && pianoRoll.tickToX(note.endTick()) > left)
+            shownTops.push_back(top);
+    }
+    const int newY =
+        notesViewY(shownTops.empty() ? allTops : shownTops, pianoRoll.getNoteHeight(), viewport.getViewPositionY(),
+                   viewport.getViewHeight(), PianoRollComponent::gridTopOffset);
+    viewport.setViewPosition(newX, newY);
 }
 
 void PianoRollPanel::scrollToStart()

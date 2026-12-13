@@ -1,5 +1,6 @@
 #pragma once
 
+#include "model/clip/MidiClip.h"
 #include "model/grid/GridDivision.h"
 #include "ui/pianoroll/ControllerLaneComponent.h"
 #include "ui/pianoroll/ControllerLaneViewport.h"
@@ -29,6 +30,8 @@ public:
     void scrollToPlayhead(int tick);
     // Scrolls to the tick only when it is outside the view.
     void scrollTickIntoView(int tick);
+    // Scrolls so that the clip and its notes are in view, leaving each direction as it is while it already shows them.
+    void scrollClipIntoView(const MidiClip& clip);
     void scrollToStart();
     GridDivision getGridDivision() const;
 

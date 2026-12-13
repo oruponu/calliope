@@ -62,3 +62,11 @@ TrackRowSelection addTrackRow(const TrackRowSelection& current, int row)
     selected.insert(row);
     return {selected, row, row};
 }
+
+TrackRowSelection doubleClickClipTrackRow(const TrackRowSelection& beforeFirstPress, int row, bool commandDown,
+                                          bool shiftDown)
+{
+    if (commandDown)
+        return addTrackRow(beforeFirstPress, row);
+    return doubleClickTrackRow(beforeFirstPress, row, false, shiftDown);
+}

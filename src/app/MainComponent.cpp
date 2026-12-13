@@ -52,6 +52,11 @@ MainComponent::MainComponent()
         pianoRollPanel.scrollTickIntoView(tick);
         pianoRollPanel.getPianoRoll().grabKeyboardFocus();
     };
+    arrangementPanel.onClipEditRequested = [this](ClipId clip)
+    {
+        pianoRollPanel.scrollClipIntoView(document.getSequence().getClip(clip));
+        pianoRollPanel.getPianoRoll().grabKeyboardFocus();
+    };
 
     addAndMakeVisible(arrangementDivider);
     arrangementDivider.onDragStart = [this]() { arrangementHeightOnDragStart = arrangementFrame.getHeight(); };

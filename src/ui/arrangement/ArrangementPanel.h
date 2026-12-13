@@ -64,6 +64,8 @@ public:
     std::function<void()> onTimeSignaturePreviewChanged;
     std::function<void(int tick)> onEditRequested;
     std::function<void(ClipId clip)> onActiveClipRequested;
+    // A double-click on the clip asks to edit it in the piano roll.
+    std::function<void(ClipId clip)> onClipEditRequested;
 
     void resized() override;
     void paintOverChildren(juce::Graphics& g) override;

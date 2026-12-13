@@ -70,3 +70,15 @@ TEST_CASE("addTrackRow on a selected row only moves the active row", "[ui][track
 {
     CHECK(addTrackRow({{1, 3}, 3, 3}, 1) == TrackRowSelection{{1, 3}, 1, 1});
 }
+
+TEST_CASE("A command double-click on a clip adds its row", "[ui][tracklist]")
+{
+    CHECK(doubleClickClipTrackRow({{1, 3}, 1, 1}, 3, true, false) == TrackRowSelection{{1, 3}, 3, 3});
+    CHECK(doubleClickClipTrackRow({{1}, 1, 1}, 3, true, false) == TrackRowSelection{{1, 3}, 3, 3});
+}
+
+TEST_CASE("A plain double-click on a clip follows the row rule", "[ui][tracklist]")
+{
+    CHECK(doubleClickClipTrackRow({{1, 3}, 1, 1}, 3, false, false) == TrackRowSelection{{1, 3}, 3, 3});
+    CHECK(doubleClickClipTrackRow({{1}, 1, 1}, 3, false, false) == TrackRowSelection{{3}, 3, 3});
+}

@@ -23,3 +23,17 @@ std::set<ClipId> existingClips(const MidiSequence& sequence, const std::set<Clip
             existing.insert(clip);
     return existing;
 }
+
+std::set<ClipId> doubleClickClip(const std::set<ClipId>& beforeFirstPress, ClipId clip, bool commandDown,
+                                 bool shiftDown)
+{
+    if (commandDown || shiftDown)
+    {
+        auto selected = beforeFirstPress;
+        selected.insert(clip);
+        return selected;
+    }
+    if (beforeFirstPress.contains(clip))
+        return beforeFirstPress;
+    return {clip};
+}

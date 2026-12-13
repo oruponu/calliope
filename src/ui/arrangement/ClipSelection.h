@@ -15,5 +15,9 @@ struct ClipPress
 };
 
 ClipPress pressClip(const std::set<ClipId>& current, ClipId clip, bool commandDown);
+// The clip selection a double-click leaves, from the selection before its first press: the clip stays selected, and
+// a plain double-click on a clip of the earlier selection keeps that whole selection.
+std::set<ClipId> doubleClickClip(const std::set<ClipId>& beforeFirstPress, ClipId clip, bool commandDown,
+                                 bool shiftDown);
 // The selection without the clips the sequence no longer has.
 std::set<ClipId> existingClips(const MidiSequence& sequence, const std::set<ClipId>& selected);

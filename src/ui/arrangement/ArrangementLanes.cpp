@@ -106,6 +106,9 @@ void ArrangementLanes::mouseDown(const juce::MouseEvent& e)
 
     const auto clip = clipAt(sequence->getTrack(row), laneXToTick(e.x));
     const bool commandDown = e.mods.isCommandDown();
+    firstClipPress.reset();
+    if (clip)
+        firstClipPress = FirstClipPress{*clip, selectedClips, commandDown, e.mods.isShiftDown()};
     if (clip && commandDown)
     {
         const auto press = pressClip(selectedClips, *clip, true);
@@ -176,8 +179,24 @@ void ArrangementLanes::mouseDoubleClick(const juce::MouseEvent& e)
         return;
 
     const int row = e.y / TrackRowMetrics::trackRowHeight;
-    if (e.y >= 0 && row < sequence->getNumTracks())
-        onRowDoubleClicked(row, laneXToTick(e.x));
+    if (e.y < 0 || row >= sequence->getNumTracks())
+        return;
+
+    const int tick = laneXToTick(e.x);
+    const auto clip = clipAt(sequence->getTrack(row), tick);
+    if (!clip)
+    {
+        onRowDoubleClicked(row, tick);
+        return;
+    }
+
+    const auto first = std::exchange(firstClipPress, std::nullopt);
+    const bool sameAsFirstPress = first && first->clip == *clip;
+    setSelectedClips(sameAsFirstPress
+                         ? doubleClickClip(first->selectionBefore, *clip, first->commandDown, first->shiftDown)
+                         : doubleClickClip(selectedClips, *clip, false, false));
+    if (onClipDoubleClicked)
+        onClipDoubleClicked(row, *clip, sameAsFirstPress);
 }
 
 void ArrangementLanes::mouseUp(const juce::MouseEvent&)
@@ -262,6 +281,13 @@ void ArrangementLanes::forgetGoneClips()
     setSelectedClips(existingClips(*sequence, selectedClips));
     if (band)
         band->base = existingClips(*sequence, band->base);
+    if (firstClipPress)
+    {
+        if (sequence->locate(firstClipPress->clip))
+            firstClipPress->selectionBefore = existingClips(*sequence, firstClipPress->selectionBefore);
+        else
+            firstClipPress.reset();
+    }
     if (pressedClip && !sequence->locate(*pressedClip))
     {
         pressedClip.reset();
@@ -275,6 +301,7 @@ void ArrangementLanes::forgetAllClips()
     pressedClip.reset();
     selectClipAloneOnRelease = false;
     band.reset();
+    firstClipPress.reset();
 }
 
 int ArrangementLanes::playheadX() const

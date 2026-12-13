@@ -99,6 +99,26 @@ ArrangementPanel::ArrangementPanel(UndoHistory& undoHistoryRef, EditClipboard& c
         if (onEditRequested)
             onEditRequested(tick);
     };
+    lanes.onClipDoubleClicked = [this](int row, ClipId clip, bool sameAsFirstPress)
+    {
+        auto before = trackList.getRowSelection();
+        bool commandDown = false;
+        bool shiftDown = false;
+        if (sameAsFirstPress && pendingDoubleClick && pendingDoubleClick->row == row)
+        {
+            before = pendingDoubleClick->selectionBeforePress;
+            commandDown = pendingDoubleClick->commandDown;
+            shiftDown = pendingDoubleClick->shiftDown;
+        }
+        pendingDoubleClick.reset();
+
+        strips.clearSelection();
+        trackList.applyRowSelection(doubleClickClipTrackRow(before, row, commandDown, shiftDown));
+        if (onActiveClipRequested)
+            onActiveClipRequested(clip);
+        if (onClipEditRequested)
+            onClipEditRequested(clip);
+    };
     lanes.onRowReleased = [this] { trackList.releaseRowPress(); };
     trackListViewport.setViewedComponent(&trackList, false);
     trackListViewport.setScrollBarsShown(false, false);
