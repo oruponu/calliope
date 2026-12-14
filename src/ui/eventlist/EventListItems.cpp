@@ -2,6 +2,7 @@
 #include "model/controller/ControllerPointConversion.h"
 #include <algorithm>
 #include <iterator>
+#include <numeric>
 #include <ranges>
 #include <utility>
 
@@ -374,4 +375,19 @@ std::vector<int> EventListItems::rowsOfClip(const std::vector<EventListItem>& it
             (items[static_cast<size_t>(row)].clip == clip || items[static_cast<size_t>(row)].clip == ClipId{}))
             kept.push_back(row);
     return kept;
+}
+
+ClipId EventListItems::clipOfRow(const std::vector<EventListItem>& items, int row, ClipId activeClip)
+{
+    if (row < 0 || row >= static_cast<int>(items.size()))
+        return activeClip;
+    const ClipId clip = items[static_cast<size_t>(row)].clip;
+    return clip != ClipId{} ? clip : activeClip;
+}
+
+std::vector<int> EventListItems::allRowsOfClip(const std::vector<EventListItem>& items, ClipId clip)
+{
+    std::vector<int> rows(items.size());
+    std::iota(rows.begin(), rows.end(), 0);
+    return rowsOfClip(items, rows, clip);
 }

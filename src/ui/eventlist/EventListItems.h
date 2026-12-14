@@ -86,4 +86,9 @@ std::set<int> sameControllerEvents(const std::vector<EventListItem>& items, cons
                                    int clickedRow);
 // The given rows that are the clip's or no clip's (meta, SysEx, recorded and draft rows), in order.
 std::vector<int> rowsOfClip(const std::vector<EventListItem>& items, const std::vector<int>& rows, ClipId clip);
+// The clip a selection goes to when the row was the last one touched: the row's clip, or the active clip for a row
+// of no clip or no row.
+ClipId clipOfRow(const std::vector<EventListItem>& items, int row, ClipId activeClip);
+// Every row that is the clip's or no clip's, which Select All picks so that it does not switch the clip.
+std::vector<int> allRowsOfClip(const std::vector<EventListItem>& items, ClipId clip);
 } // namespace EventListItems

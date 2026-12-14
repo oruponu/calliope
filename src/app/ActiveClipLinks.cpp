@@ -14,6 +14,7 @@ ActiveClipLinks::ActiveClipLinks(MidiSequence& sequenceRef, PianoRollPanel& pian
     sequence.addListener(this);
     pianoRollPanel.getPianoRoll().onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
     pianoRollPanel.getControllerLane().onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
+    eventList.onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
     arrangementPanel.onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
     triggerAsyncUpdate();
 }
@@ -74,7 +75,7 @@ void ActiveClipLinks::update()
     if (clip == shownClip)
         return;
     shownClip = clip;
-    // The event list drops its selection on a change, and the piano roll keeps what is still editable.
+    // The piano roll keeps the notes that are still editable, and the event list then takes that selection.
     eventList.setActiveClip(clip);
     pianoRollPanel.setActiveClip(clip);
     arrangementPanel.setActiveClip(clip);

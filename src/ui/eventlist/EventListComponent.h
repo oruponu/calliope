@@ -20,7 +20,10 @@
 #include <set>
 #include <vector>
 
-class EventListComponent : public juce::Component, public MidiSequence::Listener, private juce::ListBoxModel
+class EventListComponent : public juce::Component,
+                           public MidiSequence::Listener,
+                           private juce::ListBoxModel,
+                           private juce::KeyListener
 {
 public:
     explicit EventListComponent(UndoHistory& undoHistoryRef);
@@ -44,6 +47,8 @@ public:
     // selected events of its controller on its track.
     std::function<void(int trackIndex, const ControllerKind& kind, const std::set<int>& eventIndices)>
         onControllerSelectionFromList;
+    // Called when the user selects a row of another clip, before the selection is passed on.
+    std::function<void(ClipId clip)> onActiveClipRequested;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -61,8 +66,15 @@ private:
     int getNumRows() override;
     void paintListBoxItem(int rowNumber, juce::Graphics& g, int width, int height, bool rowIsSelected) override;
     void selectedRowsChanged(int lastRowSelected) override;
+    void listBoxItemClicked(int row, const juce::MouseEvent& e) override;
+    using juce::Component::keyPressed;
+    // Takes Select All before the list box, which would pick the last row's clip.
+    bool keyPressed(const juce::KeyPress& key, juce::Component* origin) override;
     void listBoxItemDoubleClicked(int row, const juce::MouseEvent& e) override;
     void listWasScrolled() override;
+    // Keeps the last touched row's clip in the selection, activating it first, and passes the selection on.
+    void passOnSelection(int lastRowSelected);
+    std::vector<int> selectedRowNumbers() const;
 
     juce::Rectangle<int> positionBounds(int row) const;
     juce::Rectangle<int> eventBounds(int row) const;
@@ -130,4 +142,7 @@ private:
     int lastPlayheadRow = -1;
     bool updatingFromPlayhead = false;
     bool updatingFromSelection = false;
+    // The row whose click activated its clip, so the double-click it starts does not begin editing.
+    int activatingRow = -1;
+    juce::uint32 activatingTime = 0;
 };

@@ -69,6 +69,13 @@ EventListItem noteRow(int tick, int sourceIndex, bool isRecording = false)
     return {.kind = EventListItem::Note, .tick = tick, .sourceIndex = sourceIndex, .isRecording = isRecording};
 }
 
+EventListItem noteRowOf(ClipId clip)
+{
+    auto item = noteRow(0, 0);
+    item.clip = clip;
+    return item;
+}
+
 EventListItem ccRow(int tick, int sourceIndex, int value)
 {
     return {.kind = EventListItem::ControlChange, .tick = tick, .sourceIndex = sourceIndex, .data1 = 7, .data2 = value};
@@ -814,4 +821,33 @@ TEST_CASE("rowsOfClip keeps the clip's rows and the rows of no clip", "[ui][even
     const std::vector items{eventRow(EventListItem::Meta, 0, 0), ofFirst, ofSecond,
                             eventRow(EventListItem::SysEx, 0, 0)};
     CHECK(EventListItems::rowsOfClip(items, {0, 1, 2, 3}, ClipId{2}) == std::vector{0, 2, 3});
+}
+
+TEST_CASE("A row of a clip goes to its clip", "[ui][event-list]")
+{
+    const std::vector items{eventRow(EventListItem::Meta, 0, 0), noteRowOf(ClipId{1}), noteRowOf(ClipId{2})};
+    CHECK(EventListItems::clipOfRow(items, 2, ClipId{1}) == ClipId{2});
+}
+
+TEST_CASE("A row of no clip or no row keeps the active clip", "[ui][event-list]")
+{
+    const std::vector items{eventRow(EventListItem::Meta, 0, 0), noteRowOf(ClipId{1}), noteRowOf(ClipId{2})};
+    CHECK(EventListItems::clipOfRow(items, 0, ClipId{1}) == ClipId{1});
+    CHECK(EventListItems::clipOfRow(items, -1, ClipId{1}) == ClipId{1});
+    CHECK(EventListItems::clipOfRow(items, 3, ClipId{1}) == ClipId{1});
+}
+
+TEST_CASE("A shift range across clips keeps the clicked row's clip", "[ui][event-list]")
+{
+    const std::vector items{noteRowOf(ClipId{1}), eventRow(EventListItem::Meta, 0, 0), noteRowOf(ClipId{2}),
+                            noteRowOf(ClipId{2})};
+    const auto clip = EventListItems::clipOfRow(items, 3, ClipId{1});
+    CHECK(EventListItems::rowsOfClip(items, {0, 1, 2, 3}, clip) == std::vector{1, 2, 3});
+}
+
+TEST_CASE("Select all keeps the active clip's rows and the rows of no clip", "[ui][event-list]")
+{
+    const std::vector items{noteRowOf(ClipId{1}), eventRow(EventListItem::Meta, 0, 0), noteRowOf(ClipId{2}),
+                            eventRow(EventListItem::SysEx, 0, 0)};
+    CHECK(EventListItems::allRowsOfClip(items, ClipId{1}) == std::vector{0, 1, 3});
 }

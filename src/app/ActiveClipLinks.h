@@ -18,7 +18,7 @@ class PianoRollPanel;
 class ActiveClipLinks : private MidiSequence::Listener, private juce::AsyncUpdater
 {
 public:
-    // Sets the piano roll's, the controller lane's and the arrangement's onActiveClipRequested.
+    // Sets the piano roll's, the controller lane's, the event list's and the arrangement's onActiveClipRequested.
     ActiveClipLinks(MidiSequence& sequence, PianoRollPanel& pianoRollPanel, EventListComponent& eventList,
                     ArrangementPanel& arrangementPanel, std::function<int()> activeTrackIndex,
                     std::function<int()> playheadTick);

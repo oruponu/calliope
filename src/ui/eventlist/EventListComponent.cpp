@@ -126,6 +126,7 @@ EventListComponent::EventListComponent(UndoHistory& undoHistoryRef) : undoHistor
     listBox.setRowHeight(rowHeight);
     listBox.setMultipleSelectionEnabled(true);
     listBox.setColour(juce::ListBox::backgroundColourId, surface::bg2);
+    listBox.addKeyListener(this);
     addAndMakeVisible(listBox);
 }
 
@@ -161,12 +162,7 @@ void EventListComponent::setActiveClip(ClipId clip)
     activeClip = clip;
     rebuildList();
 
-    const auto selection = listBox.getSelectedRows();
-    std::vector<int> selectedRows;
-    for (const auto& range : selection.getRanges())
-        for (int row = range.getStart(); row < range.getEnd(); ++row)
-            selectedRows.push_back(row);
-    const auto kept = EventListItems::rowsOfClip(items, selectedRows, clip);
+    const auto kept = EventListItems::rowsOfClip(items, selectedRowNumbers(), clip);
     updatingFromSelection = true;
     listBox.setSelectedRows(RowSelection::fromRows(kept), juce::dontSendNotification);
     updatingFromSelection = false;
@@ -359,6 +355,45 @@ void EventListComponent::selectedRowsChanged(int lastRowSelected)
 {
     if (updatingFromPlayhead || updatingFromSelection)
         return;
+    passOnSelection(lastRowSelected);
+}
+
+void EventListComponent::listBoxItemClicked(int row, const juce::MouseEvent&)
+{
+    // A click that leaves the selection as it is (a row the playhead selected) does not reach selectedRowsChanged.
+    if (EventListItems::clipOfRow(items, row, activeClip) != activeClip)
+        passOnSelection(row);
+}
+
+void EventListComponent::passOnSelection(int lastRowSelected)
+{
+    const ClipId target = EventListItems::clipOfRow(items, lastRowSelected, activeClip);
+    auto kept = EventListItems::rowsOfClip(items, selectedRowNumbers(), target);
+    if (target != activeClip && onActiveClipRequested)
+    {
+        // Activating the clip rebuilds the rows and replaces the selection with the piano roll's.
+        const auto before = items;
+        onActiveClipRequested(target);
+        kept = EventListItems::reselectedRows(before, kept, items);
+        const auto last = lastRowSelected >= 0 && lastRowSelected < static_cast<int>(before.size())
+                              ? EventListItems::reselectedRows(before, {lastRowSelected}, items)
+                              : std::vector<int>{};
+        lastRowSelected = last.empty() ? -1 : last.front();
+        activatingRow = lastRowSelected;
+        activatingTime = juce::Time::getMillisecondCounter();
+    }
+    if (selectedRowNumbers() != kept)
+    {
+        // Selecting the touched row last makes it the list box's anchor for Shift and the arrow keys.
+        const bool keepsTouched = std::ranges::find(kept, lastRowSelected) != kept.end();
+        auto others = kept;
+        std::erase(others, lastRowSelected);
+        updatingFromSelection = true;
+        listBox.setSelectedRows(RowSelection::fromRows(others), juce::dontSendNotification);
+        if (keepsTouched)
+            listBox.selectRow(lastRowSelected, true, false);
+        updatingFromSelection = false;
+    }
 
     if (lastRowSelected >= 0 && lastRowSelected < static_cast<int>(items.size()))
     {
@@ -367,22 +402,14 @@ void EventListComponent::selectedRowsChanged(int lastRowSelected)
             onEventSelected(items[static_cast<size_t>(lastRowSelected)].tick);
     }
 
-    std::vector<int> selectedRows;
-    const auto selection = listBox.getSelectedRows();
-    for (int i = 0; i < selection.size(); ++i)
-        selectedRows.push_back(selection[i]);
-
     if (onNoteSelectionFromList)
     {
         std::set<NoteRef> noteRefs;
-        for (const int row : selectedRows)
+        for (const int row : kept)
         {
-            if (row >= 0 && row < static_cast<int>(items.size()))
-            {
-                const auto& item = items[static_cast<size_t>(row)];
-                if (item.kind == EventListItem::Note)
-                    noteRefs.insert(EventListItems::noteRefOf(item));
-            }
+            const auto& item = items[static_cast<size_t>(row)];
+            if (item.kind == EventListItem::Note)
+                noteRefs.insert(EventListItems::noteRefOf(item));
         }
         onNoteSelectionFromList(noteRefs);
     }
@@ -392,12 +419,40 @@ void EventListComponent::selectedRowsChanged(int lastRowSelected)
         const auto& clicked = items[static_cast<size_t>(lastRowSelected)];
         if (const auto kind = EventListItems::controllerOf(clicked))
             onControllerSelectionFromList(clicked.trackIndex, *kind,
-                                          EventListItems::sameControllerEvents(items, selectedRows, lastRowSelected));
+                                          EventListItems::sameControllerEvents(items, kept, lastRowSelected));
     }
+}
+
+bool EventListComponent::keyPressed(const juce::KeyPress& key, juce::Component*)
+{
+    if (key != juce::KeyPress('a', juce::ModifierKeys::commandModifier, 0))
+        return false;
+    const auto rows = EventListItems::allRowsOfClip(items, activeClip);
+    updatingFromSelection = true;
+    listBox.setSelectedRows(RowSelection::fromRows(rows), juce::dontSendNotification);
+    updatingFromSelection = false;
+    passOnSelection(rows.empty() ? -1 : rows.back());
+    return true;
+}
+
+std::vector<int> EventListComponent::selectedRowNumbers() const
+{
+    std::vector<int> rows;
+    const auto selection = listBox.getSelectedRows();
+    for (int i = 0; i < selection.size(); ++i)
+        rows.push_back(selection[i]);
+    return rows;
 }
 
 void EventListComponent::listBoxItemDoubleClicked(int row, const juce::MouseEvent& e)
 {
+    const bool activatedByThisClick =
+        row == activatingRow && juce::Time::getMillisecondCounter() - activatingTime <=
+                                    static_cast<juce::uint32>(juce::MouseEvent::getDoubleClickTimeout());
+    activatingRow = -1;
+    if (activatedByThisClick)
+        return;
+
     const auto position = positionBounds(row);
     if (e.x >= position.getX() && e.x < position.getRight())
     {
@@ -813,11 +868,7 @@ void EventListComponent::rebuildList()
         editTransactionOpen = false;
     }
 
-    const auto selection = listBox.getSelectedRows();
-    std::vector<int> selectedRows;
-    for (const auto& range : selection.getRanges())
-        for (int row = range.getStart(); row < range.getEnd(); ++row)
-            selectedRows.push_back(row);
+    const auto selectedRows = selectedRowNumbers();
 
     auto rebuilt = sequence != nullptr
                        ? EventListItems::build(*sequence, activeTrack, activeClip, recordingLayer, dragPreview)
