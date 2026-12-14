@@ -48,15 +48,16 @@ struct EventListItem
 
 namespace EventListItems
 {
-// The active clip's notes and events with the active track's SysEx and meta events, then the recording layer's notes
-// and events for the track, by tick, then kind. Held notes are left out. A note the preview changes is listed as the
-// preview shows it, and the preview's draft note is added when it is on the track. When the preview drags the track's
-// points, its events are listed in place of the clip's.
+// The active track's clips' shown notes and events with its SysEx and meta events, then the recording layer's notes
+// and events for the track, by tick, then kind, then clip order. Held notes are left out. Whether a note or event
+// shows is decided by where the sequence holds it, so a note dragged past its clip's end stays listed. A note the
+// preview changes is listed as the preview shows it, and the preview's draft note is added when it is on the track.
+// When the preview drags the track's points, its events are listed in place of the active clip's.
 std::vector<EventListItem> build(const MidiSequence& sequence, int activeTrack, ClipId activeClip,
                                  const RecordingLayer* layer, const NoteDragPreview& preview = {});
 // The grabbed point's row while dragging points, or the first dragged row when that is not listed; the draft row while
 // drawing; otherwise the focus note's row.
-std::optional<int> focusRow(const std::vector<EventListItem>& items, const NoteDragPreview& preview);
+std::optional<int> focusRow(const std::vector<EventListItem>& items, const NoteDragPreview& preview, ClipId activeClip);
 NoteRef noteRefOf(const EventListItem& item);
 // The first row at the tick when one is there, otherwise the last row before it, or the first row; -1 for no rows.
 int playheadRow(const std::vector<EventListItem>& items, double tick);
@@ -67,11 +68,12 @@ bool isSameEvent(const EventListItem& a, const EventListItem& b);
 // values and its place among the equal events.
 std::vector<int> reselectedRows(const std::vector<EventListItem>& before, const std::vector<int>& selected,
                                 const std::vector<EventListItem>& after);
-// The rows, in order, of the non-recorded events on the track whose indices are given; while points are dragged,
+// The rows, in order, of the clip's non-recorded channel events whose indices are given; while points are dragged,
 // the indices are into the drag's events.
-std::vector<int> eventRows(const std::vector<EventListItem>& items, int trackIndex, const std::set<int>& eventIndices);
-// The rows, in order, of the points the preview drags; none when it drags no points.
-std::vector<int> draggedRows(const std::vector<EventListItem>& items, const NoteDragPreview& preview);
+std::vector<int> eventRows(const std::vector<EventListItem>& items, ClipId clip, const std::set<int>& eventIndices);
+// The rows, in order, of the points the preview drags, which are the active clip's; none when it drags no points.
+std::vector<int> draggedRows(const std::vector<EventListItem>& items, const NoteDragPreview& preview,
+                             ClipId activeClip);
 // The row of a note in the sequence by its ref, or of an event in the sequence by its index.
 std::optional<int> rowOf(const std::vector<EventListItem>& items, const EventListItem& item);
 // The items with the item's row moved to the row, or to the end past the last row; the others keep their order.
@@ -79,7 +81,9 @@ std::optional<int> rowOf(const std::vector<EventListItem>& items, const EventLis
 std::vector<EventListItem> withRowAt(std::vector<EventListItem> items, const EventListItem& item, int row);
 // The controller of a control change or pitch bend row in the sequence; none for other rows and recorded ones.
 std::optional<ControllerKind> controllerOf(const EventListItem& item);
-// The event indices of the selected rows that hold the clicked row's controller on its track.
+// The event indices of the selected rows that hold the clicked row's controller in its clip.
 std::set<int> sameControllerEvents(const std::vector<EventListItem>& items, const std::vector<int>& selectedRows,
                                    int clickedRow);
+// The given rows that are the clip's or no clip's (meta, SysEx, recorded and draft rows), in order.
+std::vector<int> rowsOfClip(const std::vector<EventListItem>& items, const std::vector<int>& rows, ClipId clip);
 } // namespace EventListItems

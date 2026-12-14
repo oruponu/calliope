@@ -159,8 +159,17 @@ void EventListComponent::setActiveClip(ClipId clip)
     if (clip == activeClip)
         return;
     activeClip = clip;
-    clearSelection();
     rebuildList();
+
+    const auto selection = listBox.getSelectedRows();
+    std::vector<int> selectedRows;
+    for (const auto& range : selection.getRanges())
+        for (int row = range.getStart(); row < range.getEnd(); ++row)
+            selectedRows.push_back(row);
+    const auto kept = EventListItems::rowsOfClip(items, selectedRows, clip);
+    updatingFromSelection = true;
+    listBox.setSelectedRows(RowSelection::fromRows(kept), juce::dontSendNotification);
+    updatingFromSelection = false;
 }
 
 void EventListComponent::refresh()
@@ -209,7 +218,12 @@ void EventListComponent::setSelectedNotes(const std::set<NoteRef>& selected)
 
 void EventListComponent::setSelectedEvents(int trackIndex, const std::set<int>& eventIndices)
 {
-    selectRows(EventListItems::eventRows(items, trackIndex, eventIndices));
+    if (trackIndex != activeTrack)
+    {
+        selectRows({});
+        return;
+    }
+    selectRows(EventListItems::eventRows(items, activeClip, eventIndices));
 }
 
 void EventListComponent::selectRows(const std::vector<int>& rows)
@@ -317,7 +331,10 @@ void EventListComponent::paintListBoxItem(int rowNumber, juce::Graphics& g, int 
     constexpr int dotSize = 8;
     const int dotX = kPadLeft;
     const int dotY = (height - dotSize) / 2;
-    g.setColour(item.isRecording ? status::danger : TrackColours::getColour(item.trackIndex));
+    // Rows of the track's other clips are read-only until their clip becomes active.
+    const bool otherClip = item.clip != ClipId{} && item.clip != activeClip;
+    const auto dotColour = item.isRecording ? status::danger : TrackColours::getColour(item.trackIndex);
+    g.setColour(otherClip ? dotColour.withAlpha(0.4f) : dotColour);
     g.fillRoundedRectangle(static_cast<float>(dotX), static_cast<float>(dotY), static_cast<float>(dotSize),
                            static_cast<float>(dotSize), 2.0f);
 
@@ -329,7 +346,7 @@ void EventListComponent::paintListBoxItem(int rowNumber, juce::Graphics& g, int 
 
     auto bbt = sequence->getTimeline().tickToBarBeatTick(item.tick);
 
-    g.setColour(item.isRecording ? text::t3 : text::t1);
+    g.setColour(item.isRecording || otherClip ? text::t3 : text::t1);
     g.setFont(font::sans(font::sizeSM));
 
     g.drawText(formatPosition(bbt), positionX, 0, kColPosition, height, juce::Justification::centredLeft);
@@ -462,10 +479,10 @@ void EventListComponent::beginEditing(EditedCell cell, PositionField field)
     if (sequence == nullptr || cell.row < 0 || cell.row >= static_cast<int>(items.size()))
         return;
     const auto& item = items[static_cast<size_t>(cell.row)];
-    const bool editable = cell.column == EditedColumn::Position ? EditableRows::isEditable(item)
-                          : cell.column == EditedColumn::Event  ? EditableRows::isEventEditable(item)
-                          : cell.column == EditedColumn::Length ? EditableRows::isLengthEditable(item)
-                                                                : EditableRows::isValueEditable(item);
+    const bool editable = cell.column == EditedColumn::Position ? EditableRows::isEditable(item, activeClip)
+                          : cell.column == EditedColumn::Event  ? EditableRows::isEventEditable(item, activeClip)
+                          : cell.column == EditedColumn::Length ? EditableRows::isLengthEditable(item, activeClip)
+                                                                : EditableRows::isValueEditable(item, activeClip);
     if (!editable)
         return;
 
@@ -639,7 +656,7 @@ void EventListComponent::endEditing(EditorExit exit)
     }
 
     const bool backwards = exit == EditorExit::ShiftTab;
-    if (const auto next = EditableRows::next(items, {editedRow, editedColumn}, backwards))
+    if (const auto next = EditableRows::next(items, {editedRow, editedColumn}, backwards, activeClip))
         beginEditing(*next, backwards ? PositionField::Tick : PositionField::Bar);
     else
         grabKeyboardFocus();
@@ -811,7 +828,7 @@ void EventListComponent::rebuildList()
     // Rows reorder when notes move, so the selection follows the notes and events rather than the row numbers. Dragged
     // points change their values, so they are found by their indices in the drag instead.
     const auto reselected = RowSelection::fromRows(dragPreview.draggedEvents.has_value()
-                                                       ? EventListItems::draggedRows(rebuilt, dragPreview)
+                                                       ? EventListItems::draggedRows(rebuilt, dragPreview, activeClip)
                                                        : EventListItems::reselectedRows(items, selectedRows, rebuilt));
     items = std::move(rebuilt);
 
@@ -820,7 +837,7 @@ void EventListComponent::rebuildList()
     listBox.setSelectedRows({}, juce::dontSendNotification);
     listBox.updateContent();
     listBox.setSelectedRows(reselected, juce::dontSendNotification);
-    if (const auto row = EventListItems::focusRow(items, dragPreview))
+    if (const auto row = EventListItems::focusRow(items, dragPreview, activeClip))
         listBox.scrollToEnsureRowIsOnscreen(*row);
     // A stale row number would make the next playhead update misjudge whether the playhead changed rows.
     if (lastPlayheadRow >= 0)

@@ -95,27 +95,32 @@ std::vector<EventListItem> EventListItems::build(const MidiSequence& sequence, i
     for (int i = 0; i < static_cast<int>(sysExEvents.size()); ++i)
         items.push_back(sysExItem(sysExEvents[static_cast<size_t>(i)], activeTrack, i));
 
-    if (const int clipIndex = track.indexOfClip(activeClip); clipIndex >= 0)
+    const auto& dragged = preview.draggedEvents;
+    for (const auto& clip : track.getClips())
     {
-        const auto& clip = track.getClips()[static_cast<size_t>(clipIndex)];
+        const ClipId clipId = clip.getId();
+        const auto shows = [&clip](int tick) { return tick >= clip.getStart() && tick < clip.getEnd(); };
         const auto& clipNotes = clip.getContent().notes;
         for (int i = 0; i < static_cast<int>(clipNotes.size()); ++i)
         {
-            const NoteRef ref{activeTrack, activeClip, i};
-            auto item = noteItem(shown(ref, clip.toSongNote(clipNotes[static_cast<size_t>(i)])), activeTrack, i);
-            item.clip = activeClip;
+            const auto songNote = clip.toSongNote(clipNotes[static_cast<size_t>(i)]);
+            if (!shows(songNote.startTick))
+                continue;
+            auto item = noteItem(shown({activeTrack, clipId, i}, songNote), activeTrack, i);
+            item.clip = clipId;
             items.push_back(item);
         }
-        const auto& dragged = preview.draggedEvents;
-        const auto events =
-            dragged.has_value() && dragged->trackIndex == activeTrack ? dragged->events : clip.songEvents();
+
+        const bool isDragged = clipId == activeClip && dragged.has_value() && dragged->trackIndex == activeTrack;
+        const auto events = isDragged ? dragged->events : clip.songEvents();
         const auto unsent = unsentControllerPoints(events);
         for (int i = 0; i < static_cast<int>(events.size()); ++i)
         {
-            if (unsent[static_cast<size_t>(i)])
+            const auto& event = events[static_cast<size_t>(i)];
+            if (unsent[static_cast<size_t>(i)] || (!isDragged && !shows(event.tick)))
                 continue;
-            auto item = eventItem(events[static_cast<size_t>(i)], activeTrack, i);
-            item.clip = activeClip;
+            auto item = eventItem(event, activeTrack, i);
+            item.clip = clipId;
             items.push_back(item);
         }
     }
@@ -188,9 +193,9 @@ int EventListItems::playheadRow(const std::vector<EventListItem>& items, double 
 
 bool EventListItems::isSameEvent(const EventListItem& a, const EventListItem& b)
 {
-    return a.kind != EventListItem::Note && a.kind == b.kind && a.trackIndex == b.trackIndex && a.tick == b.tick &&
-           a.data1 == b.data1 && a.data2 == b.data2 && a.metaData == b.metaData && a.sysExData == b.sysExData &&
-           a.isRecording == b.isRecording;
+    return a.kind != EventListItem::Note && a.kind == b.kind && a.trackIndex == b.trackIndex && a.clip == b.clip &&
+           a.tick == b.tick && a.data1 == b.data1 && a.data2 == b.data2 && a.metaData == b.metaData &&
+           a.sysExData == b.sysExData && a.isRecording == b.isRecording;
 }
 
 std::vector<int> EventListItems::reselectedRows(const std::vector<EventListItem>& before,
@@ -243,13 +248,14 @@ std::vector<int> EventListItems::reselectedRows(const std::vector<EventListItem>
     return rows;
 }
 
-std::optional<int> EventListItems::focusRow(const std::vector<EventListItem>& items, const NoteDragPreview& preview)
+std::optional<int> EventListItems::focusRow(const std::vector<EventListItem>& items, const NoteDragPreview& preview,
+                                            ClipId activeClip)
 {
     if (const auto& dragged = preview.draggedEvents)
     {
-        if (const auto grabbedRows = eventRows(items, dragged->trackIndex, {dragged->grabbed}); !grabbedRows.empty())
+        if (const auto grabbedRows = eventRows(items, activeClip, {dragged->grabbed}); !grabbedRows.empty())
             return grabbedRows.front();
-        const auto rows = draggedRows(items, preview);
+        const auto rows = draggedRows(items, preview, activeClip);
         if (rows.empty())
             return std::nullopt;
         return rows.front();
@@ -270,7 +276,7 @@ std::optional<int> EventListItems::focusRow(const std::vector<EventListItem>& it
     return static_cast<int>(it - items.begin());
 }
 
-std::vector<int> EventListItems::eventRows(const std::vector<EventListItem>& items, int trackIndex,
+std::vector<int> EventListItems::eventRows(const std::vector<EventListItem>& items, ClipId clip,
                                            const std::set<int>& eventIndices)
 {
     std::vector<int> rows;
@@ -278,24 +284,25 @@ std::vector<int> EventListItems::eventRows(const std::vector<EventListItem>& ite
     {
         const auto& item = items[static_cast<size_t>(row)];
         if (item.kind != EventListItem::Meta && item.kind != EventListItem::SysEx && item.kind != EventListItem::Note &&
-            !item.isRecording && item.trackIndex == trackIndex && eventIndices.contains(item.sourceIndex))
+            !item.isRecording && item.clip == clip && eventIndices.contains(item.sourceIndex))
             rows.push_back(row);
     }
     return rows;
 }
 
-std::vector<int> EventListItems::draggedRows(const std::vector<EventListItem>& items, const NoteDragPreview& preview)
+std::vector<int> EventListItems::draggedRows(const std::vector<EventListItem>& items, const NoteDragPreview& preview,
+                                             ClipId activeClip)
 {
     if (!preview.draggedEvents.has_value())
         return {};
-    return eventRows(items, preview.draggedEvents->trackIndex, preview.draggedEvents->dragged);
+    return eventRows(items, activeClip, preview.draggedEvents->dragged);
 }
 
 std::optional<int> EventListItems::rowOf(const std::vector<EventListItem>& items, const EventListItem& item)
 {
     if (item.kind != EventListItem::Note)
     {
-        const auto rows = eventRows(items, item.trackIndex, {item.sourceIndex});
+        const auto rows = eventRows(items, item.clip, {item.sourceIndex});
         if (rows.empty())
             return std::nullopt;
         return rows.front();
@@ -352,8 +359,19 @@ std::set<int> EventListItems::sameControllerEvents(const std::vector<EventListIt
         if (row < 0 || row >= static_cast<int>(items.size()))
             continue;
         const auto& item = items[static_cast<size_t>(row)];
-        if (item.trackIndex == clicked.trackIndex && controllerOf(item) == kind)
+        if (item.trackIndex == clicked.trackIndex && item.clip == clicked.clip && controllerOf(item) == kind)
             events.insert(item.sourceIndex);
     }
     return events;
+}
+
+std::vector<int> EventListItems::rowsOfClip(const std::vector<EventListItem>& items, const std::vector<int>& rows,
+                                            ClipId clip)
+{
+    std::vector<int> kept;
+    for (const int row : rows)
+        if (row >= 0 && row < static_cast<int>(items.size()) &&
+            (items[static_cast<size_t>(row)].clip == clip || items[static_cast<size_t>(row)].clip == ClipId{}))
+            kept.push_back(row);
+    return kept;
 }

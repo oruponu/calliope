@@ -28,7 +28,7 @@ public:
 
     void setSequence(MidiSequence* seq);
     void setActiveTrack(int index);
-    // Lists the active clip's notes and events; the selection is cleared.
+    // Marks the clip's rows editable and drops the other clips' rows from the selection.
     void setActiveClip(ClipId clip);
     void refresh();
     void setPlayheadTick(double tick);
