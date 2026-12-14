@@ -38,6 +38,9 @@ private:
     void tracksChanged() override;
     void sequenceReset() override;
     void handleAsyncUpdate() override;
+    // An editor's request also selects the clip alone in the arrangement, so the arrangement shows what is being
+    // edited.
+    void requestActiveClipFromEditor(ClipId clip);
     void update();
 
     MidiSequence& sequence;

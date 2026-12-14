@@ -22,6 +22,8 @@ public:
     void setPlayheadTick(double tick);
     void setLoopRegion(bool enabled, int startTick, int endTick);
     void setActiveClip(ClipId clip);
+    // Selects the clip alone, as a click on it would, without touching the track selection or the active clip.
+    void selectOnlyClip(ClipId clip);
     const std::set<ClipId>& getSelectedClips() const;
     void clearClipSelection();
     // The x of the tick in the lanes, whose left edge is the timeline's start.

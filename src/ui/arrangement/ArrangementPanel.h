@@ -36,6 +36,8 @@ public:
     void setPlayheadTick(double tick);
     void setLoopRegion(bool enabled, int startTick, int endTick);
     void setActiveClip(ClipId clip);
+    // Selects the clip alone, as a click on it would, without touching the track selection or the active clip.
+    void selectOnlyClip(ClipId clip);
     void setGridDivision(GridDivision division);
     void setSnapEnabled(bool enabled);
     void scrollToPlayhead(int tick);

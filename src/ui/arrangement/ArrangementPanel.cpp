@@ -233,6 +233,11 @@ void ArrangementPanel::setActiveClip(ClipId clip)
     lanes.setActiveClip(clip);
 }
 
+void ArrangementPanel::selectOnlyClip(ClipId clip)
+{
+    lanes.selectOnlyClip(clip);
+}
+
 void ArrangementPanel::setGridDivision(GridDivision division)
 {
     geometry.setGridDivision(division);

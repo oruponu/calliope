@@ -12,9 +12,10 @@ ActiveClipLinks::ActiveClipLinks(MidiSequence& sequenceRef, PianoRollPanel& pian
       playheadTick(std::move(playheadTickSource))
 {
     sequence.addListener(this);
-    pianoRollPanel.getPianoRoll().onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
-    pianoRollPanel.getControllerLane().onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
-    eventList.onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
+    pianoRollPanel.getPianoRoll().onActiveClipRequested = [this](ClipId clip) { requestActiveClipFromEditor(clip); };
+    pianoRollPanel.getControllerLane().onActiveClipRequested = [this](ClipId clip)
+    { requestActiveClipFromEditor(clip); };
+    eventList.onActiveClipRequested = [this](ClipId clip) { requestActiveClipFromEditor(clip); };
     arrangementPanel.onActiveClipRequested = [this](ClipId clip) { requestActiveClip(clip); };
     triggerAsyncUpdate();
 }
@@ -34,6 +35,14 @@ void ActiveClipLinks::requestActiveClip(ClipId clip)
 {
     clips.remember(sequence, clip);
     update();
+}
+
+void ActiveClipLinks::requestActiveClipFromEditor(ClipId clip)
+{
+    const ClipId before = shownClip;
+    requestActiveClip(clip);
+    if (shownClip != before && shownClip == clip)
+        arrangementPanel.selectOnlyClip(clip);
 }
 
 void ActiveClipLinks::recordedClipsAdded(const std::map<TrackId, ClipId>& addedClips)

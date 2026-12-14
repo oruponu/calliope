@@ -72,6 +72,11 @@ void ArrangementLanes::setActiveClip(ClipId clip)
     repaint();
 }
 
+void ArrangementLanes::selectOnlyClip(ClipId clip)
+{
+    setSelectedClips({clip});
+}
+
 const std::set<ClipId>& ArrangementLanes::getSelectedClips() const
 {
     return selectedClips;
