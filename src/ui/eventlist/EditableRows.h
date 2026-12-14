@@ -18,7 +18,6 @@ bool isLengthEditable(const EventListItem& item, ClipId activeClip);
 // Whether the row's value can be edited: a note's velocity or a channel event's value.
 bool isValueEditable(const EventListItem& item, ClipId activeClip);
 // The editable cell after the cell (before it, when backwards), going through a row's position, event, length and
-// value; none past the last one.
-std::optional<EditedCell> next(const std::vector<EventListItem>& items, EditedCell cell, bool backwards,
-                               ClipId activeClip);
+// value; none past the last one. Rows of every clip count, as their clip becomes active when Tab reaches them.
+std::optional<EditedCell> next(const std::vector<EventListItem>& items, EditedCell cell, bool backwards);
 } // namespace EditableRows

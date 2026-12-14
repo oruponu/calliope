@@ -47,7 +47,7 @@ public:
     // selected events of its controller on its track.
     std::function<void(int trackIndex, const ControllerKind& kind, const std::set<int>& eventIndices)>
         onControllerSelectionFromList;
-    // Called when the user selects a row of another clip, before the selection is passed on.
+    // Called when the user selects a row of another clip or Tab moves the editor into one, before the list acts on it.
     std::function<void(ClipId clip)> onActiveClipRequested;
 
     void paint(juce::Graphics& g) override;

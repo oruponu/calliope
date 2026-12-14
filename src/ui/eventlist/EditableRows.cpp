@@ -3,24 +3,24 @@
 
 namespace
 {
-std::optional<int> nextRow(const std::vector<EventListItem>& items, int row, bool backwards, ClipId activeClip)
+std::optional<int> nextRow(const std::vector<EventListItem>& items, int row, bool backwards)
 {
     const int step = backwards ? -1 : 1;
     for (int at = row + step; at >= 0 && at < static_cast<int>(items.size()); at += step)
-        if (EditableRows::isEditable(items[static_cast<size_t>(at)], activeClip))
+        if (const auto& item = items[static_cast<size_t>(at)]; EditableRows::isEditable(item, item.clip))
             return at;
     return std::nullopt;
 }
 
 // The row's editable columns in the order Tab goes through them.
-std::vector<EditedColumn> columnsOf(const EventListItem& item, ClipId activeClip)
+std::vector<EditedColumn> columnsOf(const EventListItem& item)
 {
     std::vector<EditedColumn> columns{EditedColumn::Position};
-    if (EditableRows::isEventEditable(item, activeClip))
+    if (EditableRows::isEventEditable(item, item.clip))
         columns.push_back(EditedColumn::Event);
-    if (EditableRows::isLengthEditable(item, activeClip))
+    if (EditableRows::isLengthEditable(item, item.clip))
         columns.push_back(EditedColumn::Length);
-    if (EditableRows::isValueEditable(item, activeClip))
+    if (EditableRows::isValueEditable(item, item.clip))
         columns.push_back(EditedColumn::Value);
     return columns;
 }
@@ -49,12 +49,11 @@ bool EditableRows::isValueEditable(const EventListItem& item, ClipId activeClip)
     return isEditable(item, activeClip);
 }
 
-std::optional<EditedCell> EditableRows::next(const std::vector<EventListItem>& items, EditedCell cell, bool backwards,
-                                             ClipId activeClip)
+std::optional<EditedCell> EditableRows::next(const std::vector<EventListItem>& items, EditedCell cell, bool backwards)
 {
     if (cell.row >= 0 && cell.row < static_cast<int>(items.size()))
     {
-        const auto columns = columnsOf(items[static_cast<size_t>(cell.row)], activeClip);
+        const auto columns = columnsOf(items[static_cast<size_t>(cell.row)]);
         const auto at = std::ranges::find(columns, cell.column);
         if (at != columns.end())
         {
@@ -65,9 +64,8 @@ std::optional<EditedCell> EditableRows::next(const std::vector<EventListItem>& i
         }
     }
 
-    const auto row = nextRow(items, cell.row, backwards, activeClip);
+    const auto row = nextRow(items, cell.row, backwards);
     if (!row)
         return std::nullopt;
-    return EditedCell{*row, backwards ? columnsOf(items[static_cast<size_t>(*row)], activeClip).back()
-                                      : EditedColumn::Position};
+    return EditedCell{*row, backwards ? columnsOf(items[static_cast<size_t>(*row)]).back() : EditedColumn::Position};
 }

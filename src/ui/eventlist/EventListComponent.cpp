@@ -711,9 +711,22 @@ void EventListComponent::endEditing(EditorExit exit)
     }
 
     const bool backwards = exit == EditorExit::ShiftTab;
-    if (const auto next = EditableRows::next(items, {editedRow, editedColumn}, backwards, activeClip))
+    auto next = EditableRows::next(items, {editedRow, editedColumn}, backwards);
+    if (next)
+    {
+        const ClipId clip = items[static_cast<size_t>(next->row)].clip;
+        if (clip != activeClip && onActiveClipRequested)
+        {
+            // Activating the clip rebuilds the rows.
+            const auto before = items;
+            onActiveClipRequested(clip);
+            const auto rows = EventListItems::reselectedRows(before, {next->row}, items);
+            next = rows.empty() ? std::nullopt : std::optional{EditedCell{rows.front(), next->column}};
+        }
+    }
+    if (next)
         beginEditing(*next, backwards ? PositionField::Tick : PositionField::Bar);
-    else
+    if (editor == nullptr)
         grabKeyboardFocus();
 }
 

@@ -85,53 +85,53 @@ TEST_CASE("a note's and a channel event's value can be edited", "[ui][event-list
 TEST_CASE("a note goes through its position, event, length and value before the next row", "[ui][event-list]")
 {
     const std::vector items{itemOf(EventListItem::Note), itemOf(EventListItem::Note)};
-    CHECK(EditableRows::next(items, positionOf(0), false, ClipId{}) == eventOf(0));
-    CHECK(EditableRows::next(items, eventOf(0), false, ClipId{}) == lengthOf(0));
-    CHECK(EditableRows::next(items, lengthOf(0), false, ClipId{}) == valueOf(0));
-    CHECK(EditableRows::next(items, valueOf(0), false, ClipId{}) == positionOf(1));
-    CHECK(EditableRows::next(items, positionOf(1), true, ClipId{}) == valueOf(0));
-    CHECK(EditableRows::next(items, valueOf(0), true, ClipId{}) == lengthOf(0));
-    CHECK(EditableRows::next(items, lengthOf(0), true, ClipId{}) == eventOf(0));
-    CHECK(EditableRows::next(items, eventOf(0), true, ClipId{}) == positionOf(0));
+    CHECK(EditableRows::next(items, positionOf(0), false) == eventOf(0));
+    CHECK(EditableRows::next(items, eventOf(0), false) == lengthOf(0));
+    CHECK(EditableRows::next(items, lengthOf(0), false) == valueOf(0));
+    CHECK(EditableRows::next(items, valueOf(0), false) == positionOf(1));
+    CHECK(EditableRows::next(items, positionOf(1), true) == valueOf(0));
+    CHECK(EditableRows::next(items, valueOf(0), true) == lengthOf(0));
+    CHECK(EditableRows::next(items, lengthOf(0), true) == eventOf(0));
+    CHECK(EditableRows::next(items, eventOf(0), true) == positionOf(0));
 }
 
 TEST_CASE("a control change and a key pressure go through their position, event and value before the next row",
           "[ui][event-list]")
 {
     const std::vector items{itemOf(EventListItem::ControlChange), itemOf(EventListItem::KeyPressure)};
-    CHECK(EditableRows::next(items, positionOf(0), false, ClipId{}) == eventOf(0));
-    CHECK(EditableRows::next(items, eventOf(0), false, ClipId{}) == valueOf(0));
-    CHECK(EditableRows::next(items, valueOf(0), false, ClipId{}) == positionOf(1));
-    CHECK(EditableRows::next(items, positionOf(1), false, ClipId{}) == eventOf(1));
-    CHECK(EditableRows::next(items, eventOf(1), false, ClipId{}) == valueOf(1));
-    CHECK(EditableRows::next(items, valueOf(1), true, ClipId{}) == eventOf(1));
-    CHECK(EditableRows::next(items, eventOf(1), true, ClipId{}) == positionOf(1));
-    CHECK(EditableRows::next(items, positionOf(1), true, ClipId{}) == valueOf(0));
-    CHECK(EditableRows::next(items, valueOf(0), true, ClipId{}) == eventOf(0));
-    CHECK(EditableRows::next(items, eventOf(0), true, ClipId{}) == positionOf(0));
+    CHECK(EditableRows::next(items, positionOf(0), false) == eventOf(0));
+    CHECK(EditableRows::next(items, eventOf(0), false) == valueOf(0));
+    CHECK(EditableRows::next(items, valueOf(0), false) == positionOf(1));
+    CHECK(EditableRows::next(items, positionOf(1), false) == eventOf(1));
+    CHECK(EditableRows::next(items, eventOf(1), false) == valueOf(1));
+    CHECK(EditableRows::next(items, valueOf(1), true) == eventOf(1));
+    CHECK(EditableRows::next(items, eventOf(1), true) == positionOf(1));
+    CHECK(EditableRows::next(items, positionOf(1), true) == valueOf(0));
+    CHECK(EditableRows::next(items, valueOf(0), true) == eventOf(0));
+    CHECK(EditableRows::next(items, eventOf(0), true) == positionOf(0));
 }
 
 TEST_CASE("another channel event goes through its position and value before the next row", "[ui][event-list]")
 {
     const std::vector items{itemOf(EventListItem::ProgramChange), itemOf(EventListItem::PitchBend)};
-    CHECK(EditableRows::next(items, positionOf(0), false, ClipId{}) == valueOf(0));
-    CHECK(EditableRows::next(items, valueOf(0), false, ClipId{}) == positionOf(1));
-    CHECK(EditableRows::next(items, positionOf(1), true, ClipId{}) == valueOf(0));
-    CHECK(EditableRows::next(items, valueOf(0), true, ClipId{}) == positionOf(0));
+    CHECK(EditableRows::next(items, positionOf(0), false) == valueOf(0));
+    CHECK(EditableRows::next(items, valueOf(0), false) == positionOf(1));
+    CHECK(EditableRows::next(items, positionOf(1), true) == valueOf(0));
+    CHECK(EditableRows::next(items, valueOf(0), true) == positionOf(0));
 }
 
 TEST_CASE("the next editable cell skips rows that cannot be edited", "[ui][event-list]")
 {
     const std::vector items{itemOf(EventListItem::Note), itemOf(EventListItem::Meta), itemOf(EventListItem::PitchBend)};
-    CHECK(EditableRows::next(items, valueOf(0), false, ClipId{}) == positionOf(2));
-    CHECK(EditableRows::next(items, positionOf(2), true, ClipId{}) == valueOf(0));
+    CHECK(EditableRows::next(items, valueOf(0), false) == positionOf(2));
+    CHECK(EditableRows::next(items, positionOf(2), true) == valueOf(0));
 }
 
 TEST_CASE("there is no editable cell past the last one", "[ui][event-list]")
 {
     const std::vector items{itemOf(EventListItem::SysEx), itemOf(EventListItem::Note), itemOf(EventListItem::SysEx)};
-    CHECK_FALSE(EditableRows::next(items, valueOf(1), false, ClipId{}).has_value());
-    CHECK_FALSE(EditableRows::next(items, positionOf(1), true, ClipId{}).has_value());
+    CHECK_FALSE(EditableRows::next(items, valueOf(1), false).has_value());
+    CHECK_FALSE(EditableRows::next(items, positionOf(1), true).has_value());
 }
 
 TEST_CASE("A row of another clip cannot be edited", "[ui][event-list]")
@@ -148,13 +148,13 @@ TEST_CASE("A row of another clip cannot be edited", "[ui][event-list]")
     CHECK(EditableRows::isValueEditable(note, ClipId{1}));
 }
 
-TEST_CASE("The next editable cell skips rows of other clips", "[ui][event-list]")
+TEST_CASE("The next editable cell goes on into rows of other clips", "[ui][event-list]")
 {
     auto own = itemOf(EventListItem::Note);
     own.clip = ClipId{1};
     auto other = itemOf(EventListItem::Note);
     other.clip = ClipId{2};
     const std::vector items{own, other, own};
-    CHECK(EditableRows::next(items, valueOf(0), false, ClipId{1}) == positionOf(2));
-    CHECK(EditableRows::next(items, positionOf(2), true, ClipId{1}) == valueOf(0));
+    CHECK(EditableRows::next(items, valueOf(0), false) == positionOf(1));
+    CHECK(EditableRows::next(items, positionOf(1), true) == valueOf(0));
 }
