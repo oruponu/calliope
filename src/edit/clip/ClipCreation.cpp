@@ -17,4 +17,16 @@ ClipPlacement::NewClip freeBarPart(const std::vector<MidiClip>& clips, int tick,
     }
     return {start, end - start};
 }
+
+ClipPlacement::NewClip draggedRange(int pressTick, int currentTick, const TimelineGrid& grid)
+{
+    const int pressed = std::max(pressTick, 0);
+    const int current = std::max(currentTick, 0);
+    const int low = std::min(pressed, current);
+    const int high = std::max(pressed, current);
+    const int start = grid.floor(low);
+    const int lastCell = grid.floor(high);
+    const int end = grid.next(lastCell).value_or(lastCell + 1);
+    return {start, end - start};
+}
 } // namespace ClipCreation

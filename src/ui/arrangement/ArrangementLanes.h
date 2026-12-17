@@ -1,8 +1,10 @@
 #pragma once
 
+#include "edit/clip/ClipPlacement.h"
 #include "model/MidiSequence.h"
 #include "model/clip/ClipId.h"
 #include "ui/arrangement/ClipBand.h"
+#include "ui/arrangement/ClipDraft.h"
 #include "ui/arrangement/FirstClipPress.h"
 #include "ui/pianoroll/DisplayedTimeline.h"
 #include "ui/pianoroll/TimelineGeometry.h"
@@ -10,6 +12,8 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <optional>
 #include <set>
+
+class TimelineGrid;
 
 class ArrangementLanes : public juce::Component, private MidiSequence::Listener
 {
@@ -40,6 +44,8 @@ public:
     std::function<void(int row, bool added)> onClipCommandPressed;
     // Called when the clip selection takes in a clip, so that the strips can drop theirs.
     std::function<void()> onClipSelectionTaken;
+    // A command drag from an empty place asks for a new clip over the range on the row it started on.
+    std::function<void(int row, ClipPlacement::NewClip range)> onClipDrawn;
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
@@ -55,6 +61,8 @@ private:
     void sequenceReset() override;
 
     int laneXToTick(int x) const;
+    // The grid a drawn clip snaps to: the lanes' grid, or every tick when snapping is off. Shift inverts the snap setting.
+    TimelineGrid snapGrid(const juce::ModifierKeys& mods) const;
     void setSelectedClips(const std::set<ClipId>& clips);
     // Drops the clips the sequence no longer has, here and in a press still held.
     void forgetGoneClips();
@@ -67,6 +75,7 @@ private:
     void drawLoopRegion(juce::Graphics& g, juce::Rectangle<int> clip);
     void drawPlayhead(juce::Graphics& g, juce::Rectangle<int> clip);
     void drawBand(juce::Graphics& g);
+    void drawDraft(juce::Graphics& g);
 
     const TimelineGeometry& geometry;
     const DisplayedTimeline& displayedTimeline;
@@ -78,6 +87,7 @@ private:
     std::optional<ClipId> pressedClip;
     bool selectClipAloneOnRelease = false;
     std::optional<ClipBand> band;
+    std::optional<ClipDraft> draft;
     std::optional<FirstClipPress> firstClipPress;
     double playheadTick = 0.0;
     bool loopEnabled = false;

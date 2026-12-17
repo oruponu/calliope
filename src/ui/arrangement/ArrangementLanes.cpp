@@ -1,4 +1,5 @@
 #include "ui/arrangement/ArrangementLanes.h"
+#include "edit/clip/ClipCreation.h"
 #include "engine/playback/PlaybackSnapshot.h"
 #include "model/clip/ClipFlattening.h"
 #include "model/grid/TimelineGrid.h"
@@ -112,6 +113,7 @@ void ArrangementLanes::mouseDown(const juce::MouseEvent& e)
     const auto clip = clipAt(sequence->getTrack(row), laneXToTick(e.x));
     const bool commandDown = e.mods.isCommandDown();
     firstClipPress.reset();
+    draft.reset();
     if (clip)
         firstClipPress = FirstClipPress{*clip, selectedClips, commandDown, e.mods.isShiftDown()};
     if (clip && commandDown)
@@ -151,7 +153,9 @@ void ArrangementLanes::mouseDown(const juce::MouseEvent& e)
         return;
     }
 
-    if (!commandDown)
+    if (commandDown)
+        draft = ClipDraft{row, laneXToTick(e.x), std::nullopt};
+    else
     {
         setSelectedClips({});
         band = ClipBand{e.getPosition(), {}, {}};
@@ -164,6 +168,12 @@ void ArrangementLanes::mouseDrag(const juce::MouseEvent& e)
     if (!e.mouseWasDraggedSinceMouseDown())
         return;
     selectClipAloneOnRelease = false;
+    if (draft && sequence != nullptr)
+    {
+        draft->range = ClipCreation::draggedRange(draft->pressTick, laneXToTick(e.x), snapGrid(e.mods));
+        repaint();
+        return;
+    }
     if (!band || sequence == nullptr)
         return;
 
@@ -204,7 +214,7 @@ void ArrangementLanes::mouseDoubleClick(const juce::MouseEvent& e)
         onClipDoubleClicked(row, *clip, sameAsFirstPress);
 }
 
-void ArrangementLanes::mouseUp(const juce::MouseEvent&)
+void ArrangementLanes::mouseUp(const juce::MouseEvent& e)
 {
     if (std::exchange(band, std::nullopt))
         repaint();
@@ -213,6 +223,14 @@ void ArrangementLanes::mouseUp(const juce::MouseEvent&)
         setSelectedClips({*pressed});
     if (onRowReleased)
         onRowReleased();
+
+    const auto drawn = std::exchange(draft, std::nullopt);
+    if (!drawn || !drawn->range || sequence == nullptr)
+        return;
+    repaint();
+    // The release decides the range, in case the pointer or Shift changed after the last drag.
+    if (onClipDrawn)
+        onClipDrawn(drawn->row, ClipCreation::draggedRange(drawn->pressTick, laneXToTick(e.x), snapGrid(e.mods)));
 }
 
 void ArrangementLanes::paint(juce::Graphics& g)
@@ -228,6 +246,7 @@ void ArrangementLanes::paint(juce::Graphics& g)
     drawLoopRegion(g, clip);
     drawPlayhead(g, clip);
     drawBand(g);
+    drawDraft(g);
 }
 
 void ArrangementLanes::notesChanged(int trackIndex)
@@ -243,6 +262,7 @@ void ArrangementLanes::notesChanged(int trackIndex)
 
 void ArrangementLanes::tracksChanged()
 {
+    draft.reset();
     forgetGoneClips();
     updateHeight();
     repaint();
@@ -260,6 +280,7 @@ void ArrangementLanes::timelineMetadataChanged()
 
 void ArrangementLanes::sequenceReset()
 {
+    draft.reset();
     forgetAllClips();
     updateHeight();
     repaint();
@@ -268,6 +289,13 @@ void ArrangementLanes::sequenceReset()
 int ArrangementLanes::laneXToTick(int x) const
 {
     return geometry.xToTick(x + geometry.timelineStartX());
+}
+
+TimelineGrid ArrangementLanes::snapGrid(const juce::ModifierKeys& mods) const
+{
+    if (geometry.snaps(mods.isShiftDown()))
+        return TimelineGrid(displayedTimeline.get(), geometry.gridDivision());
+    return TimelineGrid::everyTick(displayedTimeline.get());
 }
 
 void ArrangementLanes::setSelectedClips(const std::set<ClipId>& clips)
@@ -464,4 +492,21 @@ void ArrangementLanes::drawBand(juce::Graphics& g)
     g.fillRect(band->rect);
     g.setColour(accent::base.withAlpha(0.6f));
     g.drawRect(band->rect, 1);
+}
+
+void ArrangementLanes::drawDraft(juce::Graphics& g)
+{
+    if (!draft || !draft->range)
+        return;
+
+    constexpr float rowHeight = static_cast<float>(TrackRowMetrics::trackRowHeight);
+    constexpr float clipInset = 3.0f;
+    const int x1 = laneX(draft->range->start);
+    const int x2 = laneX(draft->range->start + draft->range->length);
+    const juce::Rectangle<float> box{static_cast<float>(x1), static_cast<float>(draft->row) * rowHeight + clipInset,
+                                     static_cast<float>(std::max(1, x2 - x1)), rowHeight - clipInset * 2.0f};
+    g.setColour(TrackColours::getColour(draft->row).withMultipliedAlpha(0.18f));
+    g.fillRect(box);
+    g.setColour(calliope::theme::accent::base);
+    g.drawRect(box, 1.0f);
 }

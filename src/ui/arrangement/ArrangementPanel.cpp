@@ -5,6 +5,7 @@
 #include "ui/pianoroll/strips/RulerStrip.h"
 #include "ui/theme/Theme.h"
 #include "ui/tracklist/TrackRowMetrics.h"
+#include "ui/tracklist/TrackRowSelection.h"
 #include "ui/widgets/FocusTargetTraverser.h"
 #include "undo/event/ClipEdits.h"
 #include <algorithm>
@@ -126,6 +127,15 @@ ArrangementPanel::ArrangementPanel(UndoHistory& undoHistoryRef, EditClipboard& c
             onClipEditRequested(clip);
     };
     lanes.onRowReleased = [this] { trackList.releaseRowPress(); };
+    lanes.onClipDrawn = [this](int row, ClipPlacement::NewClip range)
+    {
+        if (sequence == nullptr)
+            return;
+        pendingDoubleClick.reset();
+        strips.clearSelection();
+        trackList.applyRowSelection(TrackRowSelection{{row}, row, row});
+        createClip(row, range);
+    };
     trackListViewport.setViewedComponent(&trackList, false);
     trackListViewport.setScrollBarsShown(false, false);
     trackListViewport.onVisibleAreaChanged = [this]
