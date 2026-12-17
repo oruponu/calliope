@@ -207,6 +207,7 @@ target_sources(CalliopeTests PRIVATE
     undo/ReplaceTimedContentsActionTests.cpp
     undo/SavePointTrackerTests.cpp
     undo/UndoHistoryTests.cpp
+    undo/event/ClipEditsTests.cpp
     undo/event/NoteActionClipTests.cpp
     undo/event/RecordTakeActionTests.cpp
     undo/event/ReplaceEventsActionTests.cpp

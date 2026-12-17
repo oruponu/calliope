@@ -5,13 +5,14 @@
 #include "ui/theme/Theme.h"
 #include "ui/tracklist/TrackRowMetrics.h"
 #include "ui/widgets/FocusTargetTraverser.h"
+#include "undo/event/ClipEdits.h"
 #include <algorithm>
 #include <cmath>
 
 ArrangementPanel::ArrangementPanel(UndoHistory& undoHistoryRef, EditClipboard& clipboardRef,
                                    DisplayedTimeline& displayedTimelineRef)
-    : strips(geometry, displayedTimelineRef, clipboardRef, undoHistoryRef), lanes(geometry, displayedTimelineRef),
-      contentBeats(initialContentBeats(nullptr))
+    : undoHistory(undoHistoryRef), strips(geometry, displayedTimelineRef, clipboardRef, undoHistoryRef),
+      lanes(geometry, displayedTimelineRef), contentBeats(initialContentBeats(nullptr))
 {
     geometry.setBeatWidth(defaultBeatWidth);
 
@@ -384,7 +385,14 @@ void ArrangementPanel::mouseWheelMove(const juce::MouseEvent& e, const juce::Mou
 bool ArrangementPanel::keyPressed(const juce::KeyPress& key)
 {
     if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey)
+    {
+        if (sequence != nullptr && !lanes.getSelectedClips().empty())
+        {
+            deleteClips(undoHistory, *sequence, lanes.getSelectedClips());
+            return true;
+        }
         return strips.deleteSelection();
+    }
 
     // Goes to the lanes' vertical scroll bar alone, since the lanes' viewport would scroll sideways when that bar is
     // hidden. The track list follows the lanes.

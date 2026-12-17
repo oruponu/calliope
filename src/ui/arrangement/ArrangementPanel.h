@@ -90,6 +90,7 @@ private:
     void zoomHorizontal(float factor, int anchorXInViewport);
     int anchorInLanesViewport(const juce::MouseEvent& e);
 
+    UndoHistory& undoHistory;
     TimelineGeometry geometry{0};
     TimelineStripStack strips;
     juce::Viewport stripsViewport;
