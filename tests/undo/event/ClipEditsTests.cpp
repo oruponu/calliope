@@ -1,6 +1,8 @@
 #include "model/MidiSequence.h"
+#include "model/clip/ClipId.h"
 #include "model/clip/MidiClip.h"
 #include "model/track/MidiTrack.h"
+#include "model/track/TrackId.h"
 #include "undo/UndoHistory.h"
 #include "undo/event/ClipEdits.h"
 #include "undo/event/ClipsDeleteAction.h"
@@ -96,5 +98,44 @@ TEST_CASE("Deleting no clips adds no step", "[undo][clip]")
     TwoClips song;
     UndoHistory history;
     deleteClips(history, song.seq, {});
+    CHECK_FALSE(history.canUndo());
+}
+
+TEST_CASE("Adding an empty clip keeps the given range", "[undo][clip]")
+{
+    TwoClips song;
+    UndoHistory history;
+    const auto added = addEmptyClip(history, song.seq, song.seq.getTrack(1).getId(), {480, 480});
+    REQUIRE(added.has_value());
+    const ClipId id = *added;
+    CHECK(song.seq.getClip(id).getStart() == 480);
+    CHECK(song.seq.getClip(id).getLength() == 480);
+    CHECK(song.seq.getClip(id).getContent().notes.empty());
+    CHECK(song.seq.getClip(id).getContent().events.empty());
+    CHECK(history.getUndoDescription() == "Add Clip");
+}
+
+TEST_CASE("Undoing and redoing an added clip brings back the same id", "[undo][clip]")
+{
+    TwoClips song;
+    UndoHistory history;
+    const auto added = addEmptyClip(history, song.seq, song.seq.getTrack(1).getId(), {480, 480});
+    REQUIRE(added.has_value());
+    const ClipId id = *added;
+    history.undo();
+    CHECK_FALSE(song.seq.locate(id).has_value());
+    history.redo();
+    REQUIRE(song.seq.locate(id).has_value());
+    CHECK(song.seq.getClip(id).getStart() == 480);
+    CHECK(song.seq.getClip(id).getLength() == 480);
+}
+
+TEST_CASE("Adding an empty clip to a track that is gone adds nothing", "[undo][clip]")
+{
+    TwoClips song;
+    UndoHistory history;
+    const TrackId gone = song.seq.getTrack(1).getId();
+    song.seq.removeTrack(1);
+    CHECK_FALSE(addEmptyClip(history, song.seq, gone, {480, 480}).has_value());
     CHECK_FALSE(history.canUndo());
 }

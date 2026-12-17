@@ -1,4 +1,5 @@
 #include "ui/arrangement/ArrangementPanel.h"
+#include "edit/clip/ClipCreation.h"
 #include "ui/pianoroll/ContentBeats.h"
 #include "ui/pianoroll/strips/LoopStrip.h"
 #include "ui/pianoroll/strips/RulerStrip.h"
@@ -8,6 +9,7 @@
 #include "undo/event/ClipEdits.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 ArrangementPanel::ArrangementPanel(UndoHistory& undoHistoryRef, EditClipboard& clipboardRef,
                                    DisplayedTimeline& displayedTimelineRef)
@@ -97,6 +99,9 @@ ArrangementPanel::ArrangementPanel(UndoHistory& undoHistoryRef, EditClipboard& c
 
         strips.clearSelection();
         trackList.applyRowSelection(doubleClickTrackRow(before, row, commandDown, shiftDown));
+        if (sequence != nullptr)
+            createClip(row, ClipCreation::freeBarPart(sequence->getTrack(row).getClips(), std::max(0, tick),
+                                                      sequence->getTimeline()));
         if (onEditRequested)
             onEditRequested(tick);
     };
@@ -380,6 +385,16 @@ void ArrangementPanel::paintOverChildren(juce::Graphics& g)
 void ArrangementPanel::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     lanesViewport.mouseWheelMove(e.getEventRelativeTo(&lanesViewport), wheel);
+}
+
+void ArrangementPanel::createClip(int row, ClipPlacement::NewClip range)
+{
+    const auto clip = addEmptyClip(undoHistory, *sequence, sequence->getTrack(row).getId(), range);
+    if (!clip.has_value())
+        return;
+    lanes.selectOnlyClip(*clip);
+    if (onActiveClipRequested)
+        onActiveClipRequested(*clip);
 }
 
 bool ArrangementPanel::keyPressed(const juce::KeyPress& key)

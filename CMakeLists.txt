@@ -40,6 +40,7 @@ target_compile_features(CalliopeModel PUBLIC cxx_std_23)
 target_link_libraries(CalliopeModel PRIVATE juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
 add_library(CalliopeEdit STATIC
+    src/edit/clip/ClipCreation.cpp
     src/edit/clip/ClipPlacement.cpp
     src/edit/controller/ChannelEventEdits.cpp
     src/edit/controller/ControllerPointEdits.cpp

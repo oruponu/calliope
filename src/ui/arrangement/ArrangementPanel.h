@@ -1,5 +1,6 @@
 #pragma once
 
+#include "edit/clip/ClipPlacement.h"
 #include "model/MidiSequence.h"
 #include "model/clip/ClipId.h"
 #include "model/grid/GridDivision.h"
@@ -89,6 +90,8 @@ private:
     void setHorizontalZoom(int newBeatWidth, int anchorXInViewport);
     void zoomHorizontal(float factor, int anchorXInViewport);
     int anchorInLanesViewport(const juce::MouseEvent& e);
+    // Adds an empty clip on the row's track, selects it alone and makes it the active clip.
+    void createClip(int row, ClipPlacement::NewClip range);
 
     UndoHistory& undoHistory;
     TimelineGeometry geometry{0};

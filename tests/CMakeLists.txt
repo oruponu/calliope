@@ -61,6 +61,7 @@ target_sources(CalliopeTests PRIVATE
     audio/ClickVoiceTests.cpp
     audio/MetronomeVolumeTests.cpp
     document/AutoSavePolicyTests.cpp
+    edit/clip/ClipCreationTests.cpp
     edit/clip/ClipPlacementTests.cpp
     edit/controller/ChannelEventEditsTests.cpp
     edit/controller/ControllerPointAddTests.cpp
