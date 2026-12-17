@@ -304,3 +304,37 @@ TEST_CASE("Clip edits take song ticks in a clip that starts later", "[model][cli
     seq.setEvents(id, {{.tick = 3900, .data1 = 7, .data2 = 1}});
     CHECK(seq.getClip(id).getContent().events[0].tick == 1020);
 }
+
+TEST_CASE("Adding a note inside a clip shorter than a bar keeps its range", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack(MidiTrack{});
+    const auto id = seq.addClip(0, MidiClip{0, 0, 0, {}});
+    seq.restoreClip(seq.getClip(id).withRange(480, 480, 0));
+    seq.addNote(id, {60, 100, 600, 100});
+    CHECK(seq.getClip(id).getStart() == 480);
+    CHECK(seq.getClip(id).getLength() == 480);
+}
+
+TEST_CASE("replaceContents keeps an empty clip shorter than a bar", "[model][clip]")
+{
+    MidiSequence seq;
+    SequenceContents contents;
+    contents.tracks.push_back(trackWithClip(MidiClip{480, 480, 0, {}}));
+    seq.replaceContents(std::move(contents));
+    CHECK(onlyClip(seq.getTrack(0)).getStart() == 480);
+    CHECK(onlyClip(seq.getTrack(0)).getLength() == 480);
+}
+
+TEST_CASE("setTimedContents keeps a clip that ends in the middle of a bar", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack(TrackContentTest::trackWithEmptyClip());
+    const auto id = onlyClip(seq.getTrack(0)).getId();
+    auto timed = seq.getTimedContents();
+    timed.tracks[0].clips[0] =
+        timed.tracks[0].clips[0].withRange(0, 2880, 0).withContent({.notes = {{60, 100, 2000, 100}}});
+    seq.setTimedContents(timed);
+    CHECK(seq.getClip(id).getStart() == 0);
+    CHECK(seq.getClip(id).getLength() == 2880);
+}

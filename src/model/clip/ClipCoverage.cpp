@@ -1,5 +1,6 @@
 #include "model/clip/ClipCoverage.h"
 #include <algorithm>
+#include <limits>
 #include <optional>
 
 namespace
@@ -23,9 +24,17 @@ std::optional<ContentSpan> contentSpan(const ClipContent& content)
     return span;
 }
 
+// The largest int when a full bar from the start of the bar holding songTick would pass it. The next bar starts no
+// later than that, since a time signature change cuts the bar before it short.
 int barEndAfter(int songTick, const TimelineMap& timeline)
 {
-    return timeline.barStartToTick(timeline.tickToBarBeatTick(songTick).bar + 1);
+    const int bar = timeline.tickToBarBeatTick(songTick).bar;
+    const int barStart = timeline.barStartToTick(bar);
+    const auto signature = timeline.getTimeSignatureAt(barStart);
+    const long long ticksPerBar = 4LL * timeline.getTicksPerQuarterNote() * signature.numerator / signature.denominator;
+    if (barStart + ticksPerBar > std::numeric_limits<int>::max())
+        return std::numeric_limits<int>::max();
+    return timeline.barStartToTick(bar + 1);
 }
 } // namespace
 
@@ -35,13 +44,17 @@ ClipRange covering(const MidiClip& clip, const TimelineMap& timeline)
 {
     const auto span = contentSpan(clip.getContent());
     if (!span)
-        return {clip.getStart(), std::max(clip.getLength(), barEndAfter(clip.getStart(), timeline) - clip.getStart()),
-                clip.getContentOffset(), 0};
+    {
+        const int length =
+            clip.getLength() > 0 ? clip.getLength() : barEndAfter(clip.getStart(), timeline) - clip.getStart();
+        return {clip.getStart(), length, clip.getContentOffset(), 0};
+    }
 
     int start = clip.getStart();
     if (const int firstSongTick = clip.toSongTick(span->first); firstSongTick < start)
         start = timeline.barStartToTick(timeline.tickToBarBeatTick(std::max(firstSongTick, 0)).bar);
-    const int end = std::max(clip.getEnd(), barEndAfter(clip.toSongTick(span->last), timeline));
+    const int lastSongTick = clip.toSongTick(span->last);
+    const int end = lastSongTick < clip.getEnd() ? clip.getEnd() : barEndAfter(lastSongTick, timeline);
 
     const int contentOffset = clip.getContentOffset() - (clip.getStart() - start);
     const int contentShift = std::max(-contentOffset, 0);
