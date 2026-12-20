@@ -47,7 +47,8 @@ public:
     // selected events of its controller on its track.
     std::function<void(int trackIndex, const ControllerKind& kind, const std::set<int>& eventIndices)>
         onControllerSelectionFromList;
-    // Called when the user selects a row of another clip or Tab moves the editor into one, before the list acts on it.
+    // Called when the user selects a row of another clip or Tab moves the editor into one, before the list acts on it,
+    // and when a position edit ended with the event in another clip.
     std::function<void(ClipId clip)> onActiveClipRequested;
 
     void paint(juce::Graphics& g) override;
@@ -72,8 +73,12 @@ private:
     bool keyPressed(const juce::KeyPress& key, juce::Component* origin) override;
     void listBoxItemDoubleClicked(int row, const juce::MouseEvent& e) override;
     void listWasScrolled() override;
-    // Keeps the last touched row's clip in the selection, activating it first, and passes the selection on.
+    // Keeps the last touched row's clip in the selection, activating it first, then moves the playhead to the row and
+    // passes the selection on.
     void passOnSelection(int lastRowSelected);
+    // Returns the touched row's number after activating its clip, or -1 when it is gone.
+    int keepOnlyClipOfRow(int lastRowSelected);
+    void passOnToEditors(int lastRowSelected);
     std::vector<int> selectedRowNumbers() const;
 
     juce::Rectangle<int> positionBounds(int row) const;
@@ -99,8 +104,10 @@ private:
     void endEditing(EditorExit exit);
     void cancelEditing();
     void closeEditor();
-    // Lists the edited event in order, or rolls the edits back when they are not kept.
+    // Lists the edited event in order and makes its clip active, or rolls the edits back when they are not kept.
     void settleEdits(bool keep);
+    // Rolls the open edits back and puts the event and the selection back on their rows.
+    void revertEdits();
     void selectAlso(int row);
     bool moveEditedNote(int tick);
     bool modifyEditedNote(const std::function<void(MidiNote&)>& change);
@@ -114,6 +121,8 @@ private:
 
     void rebuildList();
     void selectRows(const std::vector<int>& rows);
+    void setSelectedRowsSilently(const std::vector<int>& rows);
+    void passOnNoteSelection(const std::vector<int>& rows);
     void clearSelection();
 
     static juce::String formatPosition(const BarBeatTick& bbt);
@@ -136,6 +145,10 @@ private:
     EditedColumn editedColumn = EditedColumn::Position;
     EventListItem editedItem;
     EventListItem originalItem;
+    int originalRow = -1;
+    // The rows and the selection before the open edits, which rolling them back restores.
+    std::vector<EventListItem> itemsBeforeEdits;
+    std::vector<int> selectedBeforeEdits;
     bool editTransactionOpen = false;
     bool applyingEdit = false;
     double playheadTick = 0.0;

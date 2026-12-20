@@ -11,7 +11,8 @@
 #include "ui/eventlist/ValueFormat.h"
 #include "ui/eventlist/ValueText.h"
 #include "ui/theme/TrackColours.h"
-#include "undo/event/NoteModifyAction.h"
+#include "undo/event/MoveEventAction.h"
+#include "undo/event/MultiNoteModifyAction.h"
 #include "undo/event/ReplaceEventsAction.h"
 #include <algorithm>
 #include <string>
@@ -162,9 +163,13 @@ void EventListComponent::setActiveClip(ClipId clip)
     activeClip = clip;
     rebuildList();
 
-    const auto kept = EventListItems::rowsOfClip(items, selectedRowNumbers(), clip);
+    setSelectedRowsSilently(EventListItems::rowsOfClip(items, selectedRowNumbers(), clip));
+}
+
+void EventListComponent::setSelectedRowsSilently(const std::vector<int>& rows)
+{
     updatingFromSelection = true;
-    listBox.setSelectedRows(RowSelection::fromRows(kept), juce::dontSendNotification);
+    listBox.setSelectedRows(RowSelection::fromRows(rows), juce::dontSendNotification);
     updatingFromSelection = false;
 }
 
@@ -367,6 +372,18 @@ void EventListComponent::listBoxItemClicked(int row, const juce::MouseEvent&)
 
 void EventListComponent::passOnSelection(int lastRowSelected)
 {
+    const int row = keepOnlyClipOfRow(lastRowSelected);
+    if (row >= 0 && row < static_cast<int>(items.size()))
+    {
+        lastPlayheadRow = row;
+        if (onEventSelected)
+            onEventSelected(items[static_cast<size_t>(row)].tick);
+    }
+    passOnToEditors(row);
+}
+
+int EventListComponent::keepOnlyClipOfRow(int lastRowSelected)
+{
     const ClipId target = EventListItems::clipOfRow(items, lastRowSelected, activeClip);
     auto kept = EventListItems::rowsOfClip(items, selectedRowNumbers(), target);
     if (target != activeClip && onActiveClipRequested)
@@ -394,25 +411,13 @@ void EventListComponent::passOnSelection(int lastRowSelected)
             listBox.selectRow(lastRowSelected, true, false);
         updatingFromSelection = false;
     }
+    return lastRowSelected;
+}
 
-    if (lastRowSelected >= 0 && lastRowSelected < static_cast<int>(items.size()))
-    {
-        lastPlayheadRow = lastRowSelected;
-        if (onEventSelected)
-            onEventSelected(items[static_cast<size_t>(lastRowSelected)].tick);
-    }
-
-    if (onNoteSelectionFromList)
-    {
-        std::set<NoteRef> noteRefs;
-        for (const int row : kept)
-        {
-            const auto& item = items[static_cast<size_t>(row)];
-            if (item.kind == EventListItem::Note)
-                noteRefs.insert(EventListItems::noteRefOf(item));
-        }
-        onNoteSelectionFromList(noteRefs);
-    }
+void EventListComponent::passOnToEditors(int lastRowSelected)
+{
+    const auto kept = selectedRowNumbers();
+    passOnNoteSelection(kept);
 
     if (onControllerSelectionFromList && lastRowSelected >= 0 && lastRowSelected < static_cast<int>(items.size()))
     {
@@ -423,14 +428,26 @@ void EventListComponent::passOnSelection(int lastRowSelected)
     }
 }
 
+void EventListComponent::passOnNoteSelection(const std::vector<int>& rows)
+{
+    if (!onNoteSelectionFromList)
+        return;
+    std::set<NoteRef> noteRefs;
+    for (const int row : rows)
+    {
+        const auto& item = items[static_cast<size_t>(row)];
+        if (item.kind == EventListItem::Note)
+            noteRefs.insert(EventListItems::noteRefOf(item));
+    }
+    onNoteSelectionFromList(noteRefs);
+}
+
 bool EventListComponent::keyPressed(const juce::KeyPress& key, juce::Component*)
 {
     if (key != juce::KeyPress('a', juce::ModifierKeys::commandModifier, 0))
         return false;
     const auto rows = EventListItems::allRowsOfClip(items, activeClip);
-    updatingFromSelection = true;
-    listBox.setSelectedRows(RowSelection::fromRows(rows), juce::dontSendNotification);
-    updatingFromSelection = false;
+    setSelectedRowsSilently(rows);
     passOnSelection(rows.empty() ? -1 : rows.back());
     return true;
 }
@@ -545,6 +562,7 @@ void EventListComponent::beginEditing(EditedCell cell, PositionField field)
     editedColumn = cell.column;
     editedItem = item;
     originalItem = editedItem;
+    originalRow = editedRow;
     editTransactionOpen = false;
     listBox.scrollToEnsureRowIsOnscreen(cell.row);
 
@@ -604,6 +622,11 @@ void EventListComponent::moveEdited(int tick)
 {
     // Moving an event onto its own tick would still put it after the others there.
     if (tick == editedItem.tick)
+        return;
+    // Each step is decided from where the event was at first, so a clip it only passed does not stay extended.
+    if (editTransactionOpen)
+        revertEdits();
+    if (tick == originalItem.tick)
         return;
     const bool isNote = editedItem.kind == EventListItem::Note;
     applyEdit(isNote ? "Move Note" : "Move Event",
@@ -676,7 +699,11 @@ void EventListComponent::applyEdit(const juce::String& transactionName, const st
 {
     const bool wasSelected = listBox.isRowSelected(editedRow);
     if (!editTransactionOpen)
+    {
         undoHistory.beginNewTransaction(transactionName);
+        itemsBeforeEdits = items;
+        selectedBeforeEdits = selectedRowNumbers();
+    }
     {
         // The edit's own rebuild leaves the editor open and the event on the editor's row.
         const juce::ScopedValueSetter<bool> applying(applyingEdit, true);
@@ -752,23 +779,44 @@ void EventListComponent::settleEdits(bool keep)
     const bool wasSelected = listBox.isRowSelected(editedRow);
     // Edits that left the event as it was leave no undo step.
     if (keep && !sameEdited(editedItem, originalItem))
-    {
         rebuildList();
-    }
     else
-    {
-        undoHistory.cancelCurrentTransaction();
-        editedItem = originalItem;
-    }
+        revertEdits();
     editTransactionOpen = false;
+
+    const bool activates = editedItem.clip != activeClip && onActiveClipRequested;
+    if (activates)
+        onActiveClipRequested(editedItem.clip);
 
     const auto row = EventListItems::rowOf(items, editedItem);
     if (!row)
         return;
     editedRow = *row;
     if (wasSelected)
+    {
         selectAlso(*row);
+        // The other editors dropped it with the rest of the old clip's selection.
+        if (activates)
+            passOnToEditors(keepOnlyClipOfRow(*row));
+    }
     listBox.scrollToEnsureRowIsOnscreen(*row);
+}
+
+void EventListComponent::revertEdits()
+{
+    const bool leftClip = editedItem.clip != originalItem.clip;
+    {
+        const juce::ScopedValueSetter<bool> applying(applyingEdit, true);
+        editedItem = originalItem;
+        editedRow = originalRow;
+        undoHistory.cancelCurrentTransaction();
+    }
+    editTransactionOpen = false;
+    setSelectedRowsSilently(EventListItems::reselectedRows(itemsBeforeEdits, selectedBeforeEdits, items));
+    if (leftClip)
+        passOnNoteSelection(selectedRowNumbers());
+    if (editor != nullptr)
+        editor->setBounds(editorBounds(editedRow));
 }
 
 void EventListComponent::selectAlso(int row)
@@ -798,7 +846,34 @@ bool EventListComponent::modifyEditedNote(const std::function<void(MidiNote&)>& 
     const auto before = clip.toSongNote(notes[static_cast<size_t>(item.sourceIndex)]);
     auto after = before;
     change(after);
-    return undoHistory.perform(new NoteModifyAction(sequence, item.clip, item.sourceIndex, after));
+
+    auto rowsBefore = items;
+    const auto selectedBefore = selectedRowNumbers();
+    const auto ref = EventListItems::noteRefOf(item);
+    auto* action = new MultiNoteModifyAction(sequence, {{item.clip, item.sourceIndex, after}});
+    // A failed perform deletes the action.
+    if (!undoHistory.perform(action))
+        return false;
+    const auto relocations = action->getRelocations();
+    const auto moved = relocations.after(ref);
+    if (moved == ref)
+        return true;
+
+    // The notes left in the clip have new indices, which the action's own rebuild could not follow.
+    editedItem.clip = moved.clip;
+    editedItem.sourceIndex = moved.noteIndex;
+    rebuildList();
+    for (auto& row : rowsBefore)
+    {
+        if (row.kind != EventListItem::Note || row.isRecording || row.isDraft)
+            continue;
+        const auto now = relocations.after(EventListItems::noteRefOf(row));
+        row.clip = now.clip;
+        row.sourceIndex = now.noteIndex;
+    }
+    setSelectedRowsSilently(EventListItems::reselectedRows(rowsBefore, selectedBefore, items));
+    passOnNoteSelection(selectedRowNumbers());
+    return true;
 }
 
 std::optional<std::vector<MidiEvent>> EventListComponent::editedClipEvents() const
@@ -810,8 +885,15 @@ std::optional<std::vector<MidiEvent>> EventListComponent::editedClipEvents() con
 
 bool EventListComponent::moveEditedEvent(int tick)
 {
-    const auto events = editedClipEvents();
-    return events.has_value() && replaceEditedEvents(ChannelEventEdits::moveTo(*events, editedItem.sourceIndex, tick));
+    auto* action = new MoveEventAction(sequence, editedItem.clip, editedItem.sourceIndex, tick);
+    // A failed perform deletes the action.
+    if (!undoHistory.perform(action))
+        return false;
+    editedItem.clip = action->getClip();
+    editedItem.sourceIndex = action->getIndex();
+    // The action's own rebuild looked for the event where it was.
+    rebuildList();
+    return true;
 }
 
 bool EventListComponent::setEditedEventValue(int value)

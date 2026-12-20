@@ -158,3 +158,41 @@ TEST_CASE("an event other than a key pressure or an index out of range takes no 
     CHECK(ChannelEventEdits::setNoteNumber({pressure(0, 10)}, 0, 64) == result({pressure(0, 10)}, {}));
     CHECK(ChannelEventEdits::setNoteNumber({keyPressure(0, 60, 10)}, 1, 64) == result({keyPressure(0, 60, 10)}, {}));
 }
+
+TEST_CASE("Removing an event closes the step it made", "[edit][controller]")
+{
+    const Events steps{{.type = MidiEvent::Type::ControlChange, .tick = 0, .data1 = 7, .data2 = 10},
+                       {.type = MidiEvent::Type::ControlChange, .tick = 960, .data1 = 7, .data2 = 20}};
+    const auto points = convertStepsToPoints(steps);
+    REQUIRE(points.size() == 3);
+    CHECK(ChannelEventEdits::remove(points, 2) == Events{points[0]});
+}
+
+TEST_CASE("Removing out of range leaves the events", "[edit][controller]")
+{
+    const Events events{program(960, 1)};
+    CHECK(ChannelEventEdits::remove(events, -1) == events);
+    CHECK(ChannelEventEdits::remove(events, 1) == events);
+}
+
+TEST_CASE("An inserted event goes after the others on its tick and is selected", "[edit][controller]")
+{
+    CHECK(ChannelEventEdits::insert({program(960, 1)}, program(960, 2)) ==
+          result({program(960, 1), program(960, 2)}, {1}));
+}
+
+TEST_CASE("An inserted controller event makes a step", "[edit][controller]")
+{
+    const MidiEvent step{.type = MidiEvent::Type::ControlChange, .tick = 960, .data1 = 7, .data2 = 20};
+    CHECK(ChannelEventEdits::insert({controlChange(0, 7, 10)}, step) ==
+          result({controlChange(0, 7, 10), controlChange(960, 7, 10), controlChange(960, 7, 20)}, {2}));
+}
+
+TEST_CASE("An event that ends a step is taken out as a step", "[edit][controller]")
+{
+    const Events points{controlChange(0, 7, 10), controlChange(960, 7, 10), controlChange(960, 7, 20)};
+    CHECK(ChannelEventEdits::asStep(points, 2) ==
+          MidiEvent{.type = MidiEvent::Type::ControlChange, .tick = 960, .data1 = 7, .data2 = 20});
+    CHECK_FALSE(ChannelEventEdits::asStep(points, 1).has_value());
+    CHECK_FALSE(ChannelEventEdits::asStep(points, 3).has_value());
+}

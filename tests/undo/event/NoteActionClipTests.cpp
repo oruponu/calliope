@@ -6,7 +6,6 @@
 #include "undo/event/MultiNoteDeleteAction.h"
 #include "undo/event/MultiNoteModifyAction.h"
 #include "undo/event/NoteAddAction.h"
-#include "undo/event/NoteModifyAction.h"
 #include <catch2/catch_test_macros.hpp>
 #include <utility>
 #include <vector>
@@ -53,7 +52,7 @@ TEST_CASE("Undoing an edit that grew the clip puts back the clip's range", "[und
     seq.addTrack(TrackContentTest::trackWithEmptyClip());
     const auto id = onlyClip(seq.getTrack(0)).getId();
     seq.addNote(id, {60, 100, 0, 100});
-    NoteModifyAction modify(&seq, id, 0, {60, 100, 2000, 100});
+    MultiNoteModifyAction modify(&seq, {{id, 0, {60, 100, 2000, 100}}});
     modify.perform();
     CHECK(seq.getClip(id).getLength() == 3840);
     modify.undo();
@@ -69,10 +68,10 @@ TEST_CASE("Undoing a forward growth puts back the content ticks", "[undo][clip]"
     const auto id = onlyClip(seq.addTrack(std::move(track))).getId();
     const auto original = seq.getClip(id).getContent().notes;
 
-    NoteModifyAction raise(&seq, id, 1, {64, 100, 4340, 100});
+    MultiNoteModifyAction raise(&seq, {{id, 1, {64, 100, 4340, 100}}});
     raise.perform();
     const auto raised = seq.getClip(id).getContent().notes;
-    NoteModifyAction moveForward(&seq, id, 0, {60, 100, 2000, 100});
+    MultiNoteModifyAction moveForward(&seq, {{id, 0, {60, 100, 2000, 100}}});
     moveForward.perform();
     REQUIRE(seq.getClip(id).getStart() == 1920);
 

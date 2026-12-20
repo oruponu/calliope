@@ -1,6 +1,7 @@
 #include "edit/controller/ChannelEventEdits.h"
 #include "model/controller/ControllerPointConversion.h"
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace
@@ -24,6 +25,38 @@ int indexAfterConversion(const std::vector<MidiEvent>& steps, const std::vector<
         ++step;
     }
     return -1;
+}
+
+struct TakenStep
+{
+    MidiEvent event;
+    std::vector<MidiEvent> others;
+};
+
+// One event and the others, all as steps, so that the hold points of every step are made again from the values before
+// them once the event is put somewhere. None for a hold point or an index out of range.
+std::optional<TakenStep> takeStep(const std::vector<MidiEvent>& events, int index)
+{
+    if (index < 0 || index >= static_cast<int>(events.size()))
+        return std::nullopt;
+    const auto holds = unsentControllerPoints(events);
+    if (holds[static_cast<size_t>(index)])
+        return std::nullopt;
+
+    auto steps = convertHoldsToSteps(events);
+    const auto step = steps.begin() + (index - std::count(holds.begin(), holds.begin() + index, true));
+    const auto event = *step;
+    steps.erase(step);
+    return TakenStep{event, std::move(steps)};
+}
+
+ControllerPointEditResult insertStep(std::vector<MidiEvent> steps, const MidiEvent& event)
+{
+    const auto at = steps.insert(std::ranges::upper_bound(steps, event.tick, {}, &MidiEvent::tick), event);
+    const int stepIndex = static_cast<int>(at - steps.begin());
+    auto points = convertStepsToPoints(steps);
+    const int inserted = indexAfterConversion(steps, points, stepIndex);
+    return {std::move(points), {inserted}};
 }
 
 // Changes one event as a step, so the hold points of every step are made again from the values before them. A change
@@ -51,24 +84,28 @@ ControllerPointEditResult changeStep(const std::vector<MidiEvent>& before, int i
 
 ControllerPointEditResult ChannelEventEdits::moveTo(const std::vector<MidiEvent>& before, int index, int tick)
 {
-    if (index < 0 || index >= static_cast<int>(before.size()))
+    auto taken = takeStep(before, index);
+    if (!taken)
         return {before, {}};
-    const auto holds = unsentControllerPoints(before);
-    if (holds[static_cast<size_t>(index)])
-        return {before, {}};
+    taken->event.tick = std::max(0, tick);
+    return insertStep(std::move(taken->others), taken->event);
+}
 
-    // Moved as a step, so the hold points of every step are made again from the values before them.
-    auto steps = convertHoldsToSteps(before);
-    const auto stepIndex = index - static_cast<int>(std::count(holds.begin(), holds.begin() + index, true));
-    auto event = steps[static_cast<size_t>(stepIndex)];
-    steps.erase(steps.begin() + stepIndex);
-    event.tick = std::max(0, tick);
-    const auto at = steps.insert(std::ranges::upper_bound(steps, event.tick, {}, &MidiEvent::tick), event);
-    const int movedIndex = static_cast<int>(at - steps.begin());
+std::optional<MidiEvent> ChannelEventEdits::asStep(const std::vector<MidiEvent>& events, int index)
+{
+    const auto taken = takeStep(events, index);
+    return taken ? std::optional{taken->event} : std::nullopt;
+}
 
-    auto points = convertStepsToPoints(steps);
-    const int moved = indexAfterConversion(steps, points, movedIndex);
-    return {std::move(points), {moved}};
+std::vector<MidiEvent> ChannelEventEdits::remove(const std::vector<MidiEvent>& before, int index)
+{
+    const auto taken = takeStep(before, index);
+    return taken ? convertStepsToPoints(taken->others) : before;
+}
+
+ControllerPointEditResult ChannelEventEdits::insert(const std::vector<MidiEvent>& before, const MidiEvent& event)
+{
+    return insertStep(convertHoldsToSteps(before), event);
 }
 
 ControllerPointEditResult ChannelEventEdits::setValue(const std::vector<MidiEvent>& before, int index, int value)

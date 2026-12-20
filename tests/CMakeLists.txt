@@ -210,6 +210,7 @@ target_sources(CalliopeTests PRIVATE
     undo/SavePointTrackerTests.cpp
     undo/UndoHistoryTests.cpp
     undo/event/ClipEditsTests.cpp
+    undo/event/MoveEventActionTests.cpp
     undo/event/NoteActionClipTests.cpp
     undo/event/PlaceNotesActionTests.cpp
     undo/event/PointActionClipTests.cpp
