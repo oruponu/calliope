@@ -24,6 +24,8 @@
 #include "ui/pianoroll/strips/IndexSelection.h"
 #include "ui/pianoroll/strips/RangeSelectGesture.h"
 #include "undo/UndoHistory.h"
+#include "undo/event/MovePointsAction.h"
+#include "undo/event/PlacedPoints.h"
 #include <functional>
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -97,7 +99,7 @@ public:
     // The piano roll's selected notes, which the velocity bars show and a Shift range selection adds to.
     std::function<std::set<NoteRef>()> noteSelection;
     std::function<void(const std::set<NoteRef>&)> onNotesSelected;
-    // Called when added points went in a clip other than the active one.
+    // Called when added or moved points went in a clip other than the active one.
     std::function<void(ClipId)> onActiveClipRequested;
 
     void paint(juce::Graphics& g) override;
@@ -178,6 +180,10 @@ private:
 
     void pointMouseDown(const juce::MouseEvent& e, const ControllerKind& kind);
     void applyPointEdit(const juce::String& transactionName, const ControllerPointEditResult& result);
+    // For a result that moved points, which may go to other clips.
+    void movePoints(const juce::String& transactionName, const ControllerPointEditResult& result, PlacementRule rule);
+    // Makes the clip the points went in active when they share one, and selects the points in the active clip.
+    void followPlacedPoints(ClipId activeBefore, PlacedPoints placed);
     // Adds points from tick on in the clip they go in (see ClipPlacement::place); edit gets that clip's events.
     void addPlacedPoints(const juce::String& transactionName, int tick,
                          const std::function<ControllerPointEditResult(const std::vector<MidiEvent>&)>& edit);

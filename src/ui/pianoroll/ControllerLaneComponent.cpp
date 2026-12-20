@@ -1,4 +1,5 @@
 #include "ui/pianoroll/ControllerLaneComponent.h"
+#include "edit/clip/ClipPlacement.h"
 #include "edit/controller/ControllerPointEdits.h"
 #include "edit/controller/ProgramChangeEdits.h"
 #include "edit/event/NoteEdit.h"
@@ -12,6 +13,7 @@
 #include "ui/pianoroll/DragValueTipPainter.h"
 #include "ui/pianoroll/strips/RangeBandPainter.h"
 #include "ui/theme/TrackColours.h"
+#include "undo/event/PastePointsAction.h"
 #include "undo/event/PlacedEdit.h"
 #include "undo/event/ReplaceEventsAction.h"
 #include <algorithm>
@@ -581,12 +583,12 @@ void ControllerLaneComponent::mouseUp(const juce::MouseEvent&)
         if (pointDragging->beforeAdd)
         {
             if (stillCurrent)
-                applyPointEdit("Add Controller Point", pointDragging->preview);
+                movePoints("Add Controller Point", pointDragging->preview, &ClipPlacement::place);
         }
         else if (pointDragging->changed && stillCurrent)
         {
-            applyPointEdit(showsProgramChange() ? "Move Program Changes" : "Move Controller Points",
-                           pointDragging->preview);
+            movePoints(showsProgramChange() ? "Move Program Changes" : "Move Controller Points", pointDragging->preview,
+                       &ClipPlacement::placeMoved);
         }
         else if (!pointDragging->changed)
         {
@@ -1502,6 +1504,29 @@ void ControllerLaneComponent::applyPointEdit(const juce::String& transactionName
     selectPoints(std::move(selected));
 }
 
+void ControllerLaneComponent::movePoints(const juce::String& transactionName, const ControllerPointEditResult& result,
+                                         PlacementRule rule)
+{
+    const auto kind = editedKind();
+    if (!kind || findActiveClip() == nullptr)
+        return;
+    const ClipId activeBefore = activeClip;
+    undoHistory.beginNewTransaction(transactionName);
+    auto* action = new MovePointsAction(sequence, activeBefore, *kind, result, rule);
+    // A failed perform deletes the action.
+    if (undoHistory.perform(action))
+        followPlacedPoints(activeBefore, action->getPlaced());
+}
+
+void ControllerLaneComponent::followPlacedPoints(ClipId activeBefore, PlacedPoints placed)
+{
+    if (const ClipId clip = ClipPlacement::activeAfter(activeBefore, placed.landed);
+        clip != activeClip && onActiveClipRequested)
+        onActiveClipRequested(clip);
+    // The edit's notification and the change of active clip both clear the selection, so the new one is set afterwards.
+    selectPoints(std::move(placed.selected[activeClip]));
+}
+
 void ControllerLaneComponent::addPlacedPoints(
     const juce::String& transactionName, int tick,
     const std::function<ControllerPointEditResult(const std::vector<MidiEvent>&)>& edit)
@@ -1731,15 +1756,13 @@ void ControllerLaneComponent::pastePoints(int atTick)
     if (!canPastePoints())
         return;
     valueEditSession.close();
-    const auto& points = clipboard.getControllerPoints().points;
-    const auto kind = *editedKind();
-    const bool programs = showsProgramChange();
-    addPlacedPoints(programs ? "Paste Program Changes" : "Paste Controller Points", atTick,
-                    [&](const std::vector<MidiEvent>& target)
-                    {
-                        return programs ? ProgramChangeEdits::paste(target, points, atTick)
-                                        : ControllerPointEdits::paste(target, kind, points, atTick);
-                    });
+    const ClipId activeBefore = activeClip;
+    undoHistory.beginNewTransaction(showsProgramChange() ? "Paste Program Changes" : "Paste Controller Points");
+    auto* action = new PastePointsAction(sequence, sequence->getTrack(activeTrackIndex).getId(), activeBefore,
+                                         {*editedKind(), clipboard.getControllerPoints().points}, atTick);
+    // A failed perform deletes the action.
+    if (undoHistory.perform(action))
+        followPlacedPoints(activeBefore, action->getPlaced());
 }
 
 bool ControllerLaneComponent::keyPressed(const juce::KeyPress& key)

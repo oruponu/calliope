@@ -212,6 +212,7 @@ target_sources(CalliopeTests PRIVATE
     undo/event/ClipEditsTests.cpp
     undo/event/NoteActionClipTests.cpp
     undo/event/PlaceNotesActionTests.cpp
+    undo/event/PointActionClipTests.cpp
     undo/event/RecordTakeActionTests.cpp
     undo/event/ReplaceEventsActionTests.cpp
     undo/track/TrackActionTests.cpp
