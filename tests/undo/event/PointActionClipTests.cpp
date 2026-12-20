@@ -183,3 +183,26 @@ TEST_CASE("Undoing and redoing a point move puts the clips back whole", "[undo][
     CHECK(seq.getClip(a) == afterA);
     CHECK(seq.getClip(b) == afterB);
 }
+
+TEST_CASE("A point moved past another clip gets a clip of its own", "[undo][clip][points]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = addClip(seq, 0, 1920, {cc7.point(960, 20)});
+    addClip(seq, 3840, 1920);
+    MovePointsAction move(&seq, a, cc7, moved(seq, a, {0}, 0, 9600), &ClipPlacement::placeMoved);
+    REQUIRE(move.perform());
+    REQUIRE(seq.getTrack(0).getClips().size() == 3);
+    REQUIRE(move.getPlaced().landed.size() == 1);
+    const auto made = move.getPlaced().landed.front();
+    CHECK(seq.getClip(made).getStart() == 9600);
+    CHECK(seq.getClip(made).getEnd() == 11520);
+    CHECK(seq.getClip(made).songEvents() == std::vector<MidiEvent>{cc7.point(9600, 20)});
+
+    REQUIRE(move.undo());
+    CHECK(seq.getTrack(0).getClips().size() == 2);
+    CHECK(seq.getClip(a).songEvents() == std::vector<MidiEvent>{cc7.point(960, 20)});
+    REQUIRE(move.perform());
+    CHECK(seq.getTrack(0).getClips().size() == 3);
+    CHECK(seq.locate(made).has_value());
+}

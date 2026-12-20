@@ -1,4 +1,6 @@
+#include "model/MidiSequence.h"
 #include "model/clip/ClipCoverage.h"
+#include "model/clip/ClipLimits.h"
 #include "model/clip/ClipRange.h"
 #include "model/timeline/TimelineMap.h"
 #include <catch2/catch_test_macros.hpp>
@@ -76,4 +78,39 @@ TEST_CASE("Content in a bar that ends past the largest int grows the clip up to 
 {
     CHECK(ClipCoverage::covering(MidiClip{0, 0, 0, {.notes = {{127, 0, 2147483646, 1}}}}, TimelineMap{}) ==
           ClipRange{0, std::numeric_limits<int>::max(), 0, 0});
+}
+
+TEST_CASE("A clip stops growing where the next clip starts", "[model][clip]")
+{
+    const MidiClip clip{0, 480, 0, {.notes = {{60, 100, 960, 960}}}};
+    CHECK(ClipCoverage::covering(clip, TimelineMap{}, {.latestEnd = 1440}) == ClipRange{0, 1440, 0, 0});
+}
+
+TEST_CASE("A clip stops growing forward where the previous clip ends", "[model][clip]")
+{
+    const MidiClip clip{1440, 480, 960, {.notes = {{60, 100, 480, 100}}}};
+    CHECK(ClipCoverage::covering(clip, TimelineMap{}, {.earliestStart = 480}) == ClipRange{480, 1440, 0, 0});
+}
+
+TEST_CASE("Limits inside the clip's range do not shrink it", "[model][clip]")
+{
+    const MidiClip clip{1920, 1920, 480, {.notes = {{60, 100, 0, 100}, {62, 100, 3000, 100}}}};
+    CHECK(ClipCoverage::covering(clip, TimelineMap{}, {.earliestStart = 2000, .latestEnd = 3000}) ==
+          ClipRange{1920, 1920, 480, 0});
+}
+
+TEST_CASE("Limits come from the clips before and after, not from overlapping ones", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    seq.addClip(0, MidiClip{0, 1920, 0, {}});
+    seq.addClip(0, MidiClip{960, 1920, 0, {}});
+    seq.addClip(0, MidiClip{3840, 1920, 0, {}});
+    const auto& clips = seq.getTrack(0).getClips();
+    const auto second = ClipCoverage::limitsFor(clips[1], clips);
+    CHECK(second.earliestStart == 0);
+    CHECK(second.latestEnd == 3840);
+    const auto third = ClipCoverage::limitsFor(clips[2], clips);
+    CHECK(third.earliestStart == 2880);
+    CHECK(third.latestEnd == std::numeric_limits<int>::max());
 }

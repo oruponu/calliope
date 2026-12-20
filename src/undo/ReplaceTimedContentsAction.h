@@ -16,15 +16,21 @@ public:
 
     bool perform() override
     {
+        if (performed)
+        {
+            sequence->restoreTimedContents(after);
+            return true;
+        }
         sequence->setTimedContents(after);
         // The first perform gives new clips their ids; redo must bring back the same ones.
         after = sequence->getTimedContents();
+        performed = true;
         return true;
     }
 
     bool undo() override
     {
-        sequence->setTimedContents(before);
+        sequence->restoreTimedContents(before);
         return true;
     }
 
@@ -34,6 +40,7 @@ private:
     MidiSequence* sequence;
     TimedContents before;
     TimedContents after;
+    bool performed = false;
 };
 
 inline void performReplaceTimedContents(UndoHistory& undoHistory, MidiSequence* sequence,

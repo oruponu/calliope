@@ -191,3 +191,25 @@ TEST_CASE("Editing a note of a clip that is gone does nothing", "[undo][clip]")
     seq.removeClip(a);
     CHECK_FALSE(move.perform());
 }
+
+TEST_CASE("A note moved past another clip gets a clip of its own", "[undo][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = addClip(seq, 0, 1920, {{60, 100, 0, 100}});
+    addClip(seq, 3840, 1920);
+    MultiNoteModifyAction move(&seq, {{a, 0, {60, 100, 9600, 100}}});
+    REQUIRE(move.perform());
+    REQUIRE(seq.getTrack(0).getClips().size() == 3);
+    const auto made = move.getRelocations().after({0, a, 0}).clip;
+    CHECK(seq.getClip(made).getStart() == 9600);
+    CHECK(seq.getClip(made).getEnd() == 11520);
+    CHECK(seq.getClip(made).getContent().notes == std::vector<MidiNote>{{60, 100, 0, 100}});
+    CHECK(seq.getClip(a).getEnd() == 1920);
+
+    REQUIRE(move.undo());
+    CHECK(seq.getTrack(0).getClips().size() == 2);
+    REQUIRE(move.perform());
+    CHECK(seq.getTrack(0).getClips().size() == 3);
+    CHECK(seq.locate(made).has_value());
+}

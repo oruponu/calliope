@@ -3,6 +3,7 @@
 #include "model/SequenceContents.h"
 #include "model/TimedContents.h"
 #include "model/clip/ClipId.h"
+#include "model/clip/ClipLimits.h"
 #include "model/clip/MidiClip.h"
 #include "model/event/MetaEvent.h"
 #include "model/harmony/ChordChange.h"
@@ -83,8 +84,8 @@ public:
     std::optional<ClipLocation> locate(ClipId id) const;
     const MidiClip& getClip(ClipId id) const; // asserts it exists
 
-    // Song ticks. Each grows the clip to cover its content (see ClipCoverage::covering) and notifies notesChanged for
-    // its track.
+    // Song ticks. Each grows the clip to cover its content (see ClipCoverage::covering), but not into the clips before
+    // and after it, and notifies notesChanged for its track.
     int addNote(ClipId clip, const MidiNote& note); // returns the note's index in the content
     void insertNote(ClipId clip, int noteIndex, const MidiNote& note);
     void removeNote(ClipId clip, int noteIndex);
@@ -93,7 +94,7 @@ public:
     void removeEvent(ClipId clip, int eventIndex);
     void setEvents(ClipId clip, std::vector<MidiEvent> events);
 
-    // Gives the clip a fresh id and a range covering its content.
+    // Gives the clip a fresh id and a range covering its content, even over other clips.
     ClipId addClip(int trackIndex, MidiClip clip);
     // Puts back a clip with its own id, as undo and redo do.
     void insertClip(int trackIndex, const MidiClip& clip);
@@ -114,7 +115,10 @@ public:
 
     TimedContents getTimedContents() const;
     // Replaces each listed track's clips whole: a clip keeps its id, and one with an empty id gets a fresh one.
+    // Clips that differ from the current ones grow to cover their content.
     void setTimedContents(const TimedContents& contents);
+    // Puts back contents taken by getTimedContents exactly as they were.
+    void restoreTimedContents(const TimedContents& contents);
 
 private:
     struct PendingNotifications
@@ -130,7 +134,9 @@ private:
     // Gives the track's clips fresh ids and ranges that cover their content.
     void adoptClips(MidiTrack& track);
     void coverClips(MidiTrack& track);
-    void cover(MidiClip& clip) const;
+    template <typename ReplaceClips>
+    void replaceTimedContents(const TimedContents& contents, ReplaceClips replaceClips);
+    void cover(MidiClip& clip, const ClipLimits& limits) const;
     static void sortClips(MidiTrack& track);
     template <typename Edit> void editClip(ClipId clip, Edit edit);
 

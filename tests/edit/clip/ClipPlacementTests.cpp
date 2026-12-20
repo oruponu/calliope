@@ -132,3 +132,42 @@ TEST_CASE("The clip every note landed in becomes active", "[edit][clip-placement
     CHECK(ClipPlacement::activeAfter(a, {}) == a);
     CHECK(ClipPlacement::activeAfter(ClipId{}, {b, c}) == b);
 }
+
+TEST_CASE("A clip with another in between is no neighbour", "[edit][clip-placement]")
+{
+    MidiSequence seq;
+    const auto ids = clipsOn(seq, {{0, 480}, {1440, 480}});
+    CHECK(isClip(place(seq, ids[0], 2000, 2480), ids[1]));
+    CHECK(isClip(place(seq, ids[0], 960, 1440), ids[0]));
+}
+
+TEST_CASE("A moved note cut off from its clip makes a new one", "[edit][clip-placement]")
+{
+    SECTION("behind the next clip")
+    {
+        MidiSequence seq;
+        const auto ids = clipsOn(seq, {{0, 1920}, {3840, 1920}});
+        CHECK(isNewClip(placeMoved(seq, ids[0], 9600, 10080), 9600, 1920));
+    }
+    SECTION("before the previous clip")
+    {
+        MidiSequence seq;
+        const auto ids = clipsOn(seq, {{3840, 1920}, {9600, 1920}});
+        CHECK(isNewClip(placeMoved(seq, ids[1], 0, 480), 0, 1920));
+    }
+}
+
+TEST_CASE("A clip ending inside the bar takes the note instead of a new clip", "[edit][clip-placement]")
+{
+    MidiSequence seq;
+    const auto ids = clipsOn(seq, {{0, 1920}, {3840, 480}});
+    CHECK(isClip(place(seq, ids[0], 4800, 5280), ids[1]));
+    CHECK(isClip(placeMoved(seq, ids[0], 4800, 5280), ids[1]));
+}
+
+TEST_CASE("A new clip ends where the next clip starts", "[edit][clip-placement]")
+{
+    MidiSequence seq;
+    clipsOn(seq, {{9600, 1920}});
+    CHECK(isNewClip(place(seq, ClipId{}, 3840, 9700), 3840, 5760));
+}

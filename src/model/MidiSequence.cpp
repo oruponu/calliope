@@ -207,7 +207,7 @@ template <typename Edit> void MidiSequence::editClip(ClipId id, Edit edit)
     auto& track = tracks[location->trackIndex];
     auto& clip = track.clips[location->clipIndex];
     edit(clip, clip.editContent());
-    cover(clip);
+    cover(clip, ClipCoverage::limitsFor(clip, track.clips));
     sortClips(track);
     notifyNotesChanged(location->trackIndex);
 }
@@ -261,7 +261,7 @@ void MidiSequence::setEvents(ClipId clip, std::vector<MidiEvent> events)
 ClipId MidiSequence::addClip(int trackIndex, MidiClip clip)
 {
     clip.id = ClipId{nextClipId++};
-    cover(clip);
+    cover(clip, {});
     const auto id = clip.id;
     auto& track = tracks[trackIndex];
     track.clips.push_back(std::move(clip));
@@ -310,13 +310,13 @@ void MidiSequence::adoptClips(MidiTrack& track)
 void MidiSequence::coverClips(MidiTrack& track)
 {
     for (auto& clip : track.clips)
-        cover(clip);
+        cover(clip, ClipCoverage::limitsFor(clip, track.clips));
     sortClips(track);
 }
 
-void MidiSequence::cover(MidiClip& clip) const
+void MidiSequence::cover(MidiClip& clip, const ClipLimits& limits) const
 {
-    const auto range = ClipCoverage::covering(clip, timeline);
+    const auto range = ClipCoverage::covering(clip, timeline, limits);
     if (range.contentShift != 0)
     {
         auto& content = clip.editContent();
@@ -404,6 +404,31 @@ TimedContents MidiSequence::getTimedContents() const
 
 void MidiSequence::setTimedContents(const TimedContents& contents)
 {
+    replaceTimedContents(contents,
+                         [this](MidiTrack& track, const std::vector<MidiClip>& clips)
+                         {
+                             const auto previous = std::exchange(track.clips, clips);
+                             for (auto& clip : track.clips)
+                             {
+                                 // A clip cut short by a neighbour must not grow just because the neighbour moved.
+                                 if (std::ranges::contains(previous, clip))
+                                     continue;
+                                 if (clip.id == ClipId{})
+                                     clip.id = ClipId{nextClipId++};
+                                 cover(clip, ClipCoverage::limitsFor(clip, track.clips));
+                             }
+                             sortClips(track);
+                         });
+}
+
+void MidiSequence::restoreTimedContents(const TimedContents& contents)
+{
+    replaceTimedContents(contents, [](MidiTrack& track, const std::vector<MidiClip>& clips) { track.clips = clips; });
+}
+
+template <typename ReplaceClips>
+void MidiSequence::replaceTimedContents(const TimedContents& contents, ReplaceClips replaceClips)
+{
     ChangeBatch batch(*this);
     timeline.setTempoChanges(contents.tempoChanges);
     notifyTempoChanged();
@@ -418,11 +443,7 @@ void MidiSequence::setTimedContents(const TimedContents& contents)
         if (index < 0)
             continue;
         auto& track = tracks[index];
-        track.clips = source.clips;
-        for (auto& clip : track.clips)
-            if (clip.id == ClipId{})
-                clip.id = ClipId{nextClipId++};
-        coverClips(track);
+        replaceClips(track, source.clips);
         track.sysExEvents = source.sysExEvents;
         track.metaEvents = source.metaEvents;
         notifyNotesChanged(index);

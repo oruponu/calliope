@@ -202,3 +202,16 @@ TEST_CASE("each recording track's new clip is reported", "[undo][record]")
     CHECK(action.getAddedClips() ==
           std::map<TrackId, ClipId>{{piano, lastClip(seq, 0).getId()}, {bass, lastClip(seq, 1).getId()}});
 }
+
+TEST_CASE("A take over an existing clip is not cut short", "[undo][record]")
+{
+    MidiSequence seq;
+    const TrackId id = seq.addTrack().getId();
+    seq.addClip(0, MidiClip{1920, 1920, 0, {}});
+    RecordTakeAction action(&seq, Take{{id, {{{60, 100, 0, 3000}}, {}}}});
+
+    action.perform();
+    const auto& recorded = seq.getTrack(0).getClips().front();
+    CHECK(recorded.getStart() == 0);
+    CHECK(recorded.getEnd() == 3840);
+}

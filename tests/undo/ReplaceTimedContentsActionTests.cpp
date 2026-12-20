@@ -1,11 +1,13 @@
 #include "edit/time/InsertSilence.h"
 #include "model/MidiSequence.h"
+#include "model/clip/ClipId.h"
 #include "model/clip/MidiClip.h"
 #include "model/event/MidiEvent.h"
 #include "support/TimedContentsTestHelpers.h"
 #include "undo/ReplaceTimedContentsAction.h"
 #include "undo/UndoHistory.h"
 #include <catch2/catch_test_macros.hpp>
+#include <utility>
 #include <vector>
 
 using TimedContentsTest::setEvents;
@@ -25,6 +27,15 @@ TimedContents song(MidiSequence& seq)
     setNotes(contents.tracks[0], {{60, 100, 3840, 100}});
     seq.setTimedContents(contents);
     return seq.getTimedContents();
+}
+
+std::pair<ClipId, ClipId> addCutShortClip(MidiSequence& seq)
+{
+    seq.addTrack();
+    const auto a = seq.addClip(0, MidiClip{0, 480, 0, {}});
+    const auto b = seq.addClip(0, MidiClip{1440, 480, 0, {}});
+    seq.addNote(a, {60, 100, 960, 960});
+    return {a, b};
 }
 } // namespace
 
@@ -108,4 +119,53 @@ TEST_CASE("A clip split through a line by Insert Silence keeps its front part be
     CHECK(clips[0].getStart() == 0);
     CHECK(clips[0].getEnd() == 1920);
     CHECK(clips[1].getStart() == 3840);
+}
+
+TEST_CASE("Undoing a time edit leaves a cut short clip as it was after its neighbour is deleted", "[undo][time]")
+{
+    MidiSequence seq;
+    const auto [a, b] = addCutShortClip(seq);
+    seq.removeClip(b);
+    const auto before = seq.getTimedContents();
+    const auto after = insertSilence(before, 7680, 9600);
+    REQUIRE(after);
+    ReplaceTimedContentsAction action(&seq, before, *after);
+
+    action.perform();
+    CHECK(seq.getClip(a).getEnd() == 1440);
+    action.undo();
+    CHECK(seq.getTimedContents() == before);
+}
+
+TEST_CASE("Insert Silence between a cut short clip and its neighbour leaves the clip as it was", "[undo][time]")
+{
+    MidiSequence seq;
+    const auto [a, b] = addCutShortClip(seq);
+    const auto before = seq.getTimedContents();
+    const auto after = insertSilence(before, 1440, 3360);
+    REQUIRE(after);
+    ReplaceTimedContentsAction action(&seq, before, *after);
+
+    action.perform();
+    CHECK(seq.getClip(a) == before.tracks[0].clips[0]);
+    CHECK(seq.getClip(b).getStart() == 3360);
+}
+
+TEST_CASE("Undo and redo of a time edit put back a clip it moved exactly", "[undo][time]")
+{
+    MidiSequence seq;
+    const auto [a, b] = addCutShortClip(seq);
+    seq.removeClip(b);
+    const auto before = seq.getTimedContents();
+    const auto after = insertSilence(before, 0, 1920);
+    REQUIRE(after);
+    ReplaceTimedContentsAction action(&seq, before, *after);
+
+    action.perform();
+    const auto performed = seq.getTimedContents();
+    CHECK(seq.getClip(a).getEnd() == 3840);
+    action.undo();
+    CHECK(seq.getTimedContents() == before);
+    action.perform();
+    CHECK(seq.getTimedContents() == performed);
 }

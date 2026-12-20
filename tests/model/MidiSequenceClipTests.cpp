@@ -244,7 +244,7 @@ TEST_CASE("Clips stay ordered by start, then id", "[model][clip]")
 TEST_CASE("A clip that grows forward moves to its new place in the order", "[model][clip]")
 {
     MidiSequence seq;
-    seq.addTrack(trackWithClip(MidiClip{1920, 0, 0, {}}));
+    seq.addTrack(trackWithClip(MidiClip{1920, 5760, 0, {}}));
     const auto later = seq.addClip(0, MidiClip{5760, 0, 0, {}});
     seq.addNote(later, {60, 100, 100, 100});
     CHECK(seq.getTrack(0).getClips()[0].getId() == later);
@@ -337,4 +337,43 @@ TEST_CASE("setTimedContents keeps a clip that ends in the middle of a bar", "[mo
     seq.setTimedContents(timed);
     CHECK(seq.getClip(id).getStart() == 0);
     CHECK(seq.getClip(id).getLength() == 2880);
+}
+
+TEST_CASE("A note reaching past the next clip keeps its length and the clip stops there", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = seq.addClip(0, MidiClip{0, 480, 0, {}});
+    seq.addClip(0, MidiClip{1440, 480, 0, {}});
+    seq.addNote(a, {60, 100, 960, 960});
+    CHECK(seq.getClip(a).getStart() == 0);
+    CHECK(seq.getClip(a).getEnd() == 1440);
+    CHECK(seq.getClip(a).getContent().notes == std::vector<MidiNote>{{60, 100, 960, 960}});
+    CHECK(ClipFlattening::playedNotes(seq.getTrack(0).getClips()) == std::vector<MidiNote>{{60, 100, 960, 480}});
+}
+
+TEST_CASE("A clip cut short by its neighbour stays so after replaceContents and setTimedContents", "[model][clip]")
+{
+    MidiTrack track;
+    track.addClip(MidiClip{0, 1440, 0, {.notes = {{60, 100, 960, 960}}}});
+    track.addClip(MidiClip{1440, 480, 0, {}});
+    MidiSequence seq;
+    SequenceContents contents;
+    contents.tracks.push_back(std::move(track));
+    seq.replaceContents(std::move(contents));
+    CHECK(seq.getTrack(0).getClips()[0].getEnd() == 1440);
+
+    seq.setTimedContents(seq.getTimedContents());
+    CHECK(seq.getTrack(0).getClips()[0].getEnd() == 1440);
+}
+
+TEST_CASE("Editing an overlapped clip neither shrinks it nor stops at the overlap", "[model][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = seq.addClip(0, MidiClip{0, 1920, 0, {}});
+    seq.addClip(0, MidiClip{960, 1920, 0, {}});
+    seq.addNote(a, {60, 100, 2000, 100});
+    CHECK(seq.getClip(a).getStart() == 0);
+    CHECK(seq.getClip(a).getEnd() == 3840);
 }

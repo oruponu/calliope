@@ -1,4 +1,5 @@
 #include "edit/clip/ClipPlacement.h"
+#include "model/clip/ClipCoverage.h"
 #include <algorithm>
 #include <ranges>
 
@@ -20,6 +21,12 @@ bool neighbours(const MidiClip& clip, int bar, const TimelineMap& timeline)
     const int last = barOf(std::max(clip.getStart(), clip.getEnd() - 1), timeline);
     return bar >= first - 1 && bar <= last + 1;
 }
+
+bool canGrowTo(const MidiClip& clip, int tick, const std::vector<MidiClip>& clips)
+{
+    const auto limits = ClipCoverage::limitsFor(clip, clips);
+    return tick >= limits.earliestStart && tick < limits.latestEnd;
+}
 } // namespace
 
 namespace ClipPlacement
@@ -36,15 +43,19 @@ std::variant<ClipId, NewClip> place(const std::vector<MidiClip>& clips, ClipId a
         return holding->getId();
 
     const int bar = barOf(startTick, timeline);
-    if (activeClip != clips.end() && neighbours(*activeClip, bar, timeline))
+    const auto takes = [&](const MidiClip& clip)
+    { return neighbours(clip, bar, timeline) && canGrowTo(clip, startTick, clips); };
+    if (activeClip != clips.end() && takes(*activeClip))
         return active;
-    if (const auto neighbour =
-            std::ranges::find_if(clips, [&](const MidiClip& c) { return neighbours(c, bar, timeline); });
-        neighbour != clips.end())
+    if (const auto neighbour = std::ranges::find_if(clips, takes); neighbour != clips.end())
         return neighbour->getId();
 
+    // No clip reaches into this bar: the nearest one would have taken the note.
     const int start = timeline.barStartToTick(bar);
-    const int end = timeline.barStartToTick(barOf(std::max(startTick, endTick - 1), timeline) + 1);
+    int end = timeline.barStartToTick(barOf(std::max(startTick, endTick - 1), timeline) + 1);
+    for (const auto& clip : clips)
+        if (clip.getStart() > startTick)
+            end = std::min(end, clip.getStart());
     return NewClip{start, end - start};
 }
 
@@ -52,7 +63,9 @@ std::variant<ClipId, NewClip> placeMoved(const std::vector<MidiClip>& clips, Cli
                                          const TimelineMap& timeline)
 {
     const auto placed = place(clips, source, startTick, endTick, timeline);
-    if (std::holds_alternative<NewClip>(placed))
+    const auto sourceClip = std::ranges::find(clips, source, &MidiClip::getId);
+    if (std::holds_alternative<NewClip>(placed) && sourceClip != clips.end() &&
+        canGrowTo(*sourceClip, startTick, clips))
         return source;
     return placed;
 }

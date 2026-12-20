@@ -104,3 +104,25 @@ TEST_CASE("An event of a clip that is gone does not move", "[undo][clip][move-ev
     seq.removeClip(a);
     CHECK_FALSE(move.perform());
 }
+
+TEST_CASE("An event moved past another clip gets a clip of its own", "[undo][clip][move-event]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = addClip(seq, 0, 1920, {program.point(960, 5)});
+    addClip(seq, 3840, 1920);
+    MoveEventAction move(&seq, a, 0, 9600);
+    REQUIRE(move.perform());
+    REQUIRE(seq.getTrack(0).getClips().size() == 3);
+    const auto made = move.getClip();
+    CHECK(seq.getClip(made).getStart() == 9600);
+    CHECK(seq.getClip(made).getEnd() == 11520);
+    CHECK(seq.getClip(made).songEvents() == std::vector<MidiEvent>{program.point(9600, 5)});
+
+    REQUIRE(move.undo());
+    CHECK(seq.getTrack(0).getClips().size() == 2);
+    CHECK(seq.getClip(a).songEvents() == std::vector<MidiEvent>{program.point(960, 5)});
+    REQUIRE(move.perform());
+    CHECK(seq.getTrack(0).getClips().size() == 3);
+    CHECK(seq.locate(made).has_value());
+}
