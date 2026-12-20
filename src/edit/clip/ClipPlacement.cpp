@@ -47,4 +47,23 @@ std::variant<ClipId, NewClip> place(const std::vector<MidiClip>& clips, ClipId a
     const int end = timeline.barStartToTick(barOf(std::max(startTick, endTick - 1), timeline) + 1);
     return NewClip{start, end - start};
 }
+
+std::variant<ClipId, NewClip> placeMoved(const std::vector<MidiClip>& clips, ClipId source, int startTick, int endTick,
+                                         const TimelineMap& timeline)
+{
+    const auto placed = place(clips, source, startTick, endTick, timeline);
+    if (std::holds_alternative<NewClip>(placed))
+        return source;
+    return placed;
+}
+
+ClipId activeAfter(ClipId active, const std::vector<ClipId>& landed)
+{
+    if (landed.empty())
+        return active;
+    const ClipId first = landed.front();
+    if (active == ClipId{} || std::ranges::all_of(landed, [first](ClipId clip) { return clip == first; }))
+        return first;
+    return active;
+}
 } // namespace ClipPlacement

@@ -1,4 +1,5 @@
 #include "ui/pianoroll/PianoRollComponent.h"
+#include "edit/clip/ClipPlacement.h"
 #include "edit/event/NoteEdit.h"
 #include "edit/event/NoteEdits.h"
 #include "edit/event/NoteQuantize.h"
@@ -415,9 +416,11 @@ void PianoRollComponent::nudgeSelectedNotesTime(int deltaTick)
     std::vector<NoteEdit> edits;
     for (const auto& ref : selectedNotes)
         edits.push_back({ref, {.startTick = noteAt(ref).startTick + deltaTick}});
-    noteEdits().apply(edits, selectedNotes.size() > 1 ? "Move Notes" : "Move Note");
+    // The selection may be empty afterwards.
+    const auto anchor = selectionAnchor();
+    const auto relocations = applyMoves(edits, selectedNotes.size() > 1 ? "Move Notes" : "Move Note");
 
-    const auto anchorNote = noteAt(selectionAnchor());
+    const auto anchorNote = noteAt(relocations.after(anchor));
 
     if (onScrollToNote)
         onScrollToNote(anchorNote.startTick, anchorNote.noteNumber);
@@ -460,7 +463,7 @@ void PianoRollComponent::applyNoteEdits(const std::vector<NoteEdit>& edits, cons
 {
     if (edits.empty())
         return;
-    noteEdits().apply(edits, transactionName);
+    applyMoves(edits, transactionName);
     repaint();
 }
 
@@ -916,7 +919,7 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
                 edits.push_back({t.ref, {.endTick = t.previewStartTick + t.previewDuration}});
         }
         if (!edits.empty())
-            noteEdits().apply(edits, edits.size() > 1 ? "Resize Notes" : "Resize Note");
+            applyMoves(edits, edits.size() > 1 ? "Resize Notes" : "Resize Note");
         return;
     }
 
@@ -953,7 +956,7 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
                                  {.startTick = t.startTick + moving->deltaTick,
                                   .noteNumber = t.noteNumber + moving->deltaNote,
                                   .heldLength = t.duration}});
-            noteEdits().apply(edits, moving->targets.size() > 1 ? "Move Notes" : "Move Note");
+            applyMoves(edits, moving->targets.size() > 1 ? "Move Notes" : "Move Note");
         }
     }
 }
@@ -1528,6 +1531,38 @@ MidiNote PianoRollComponent::noteAt(const NoteRef& ref) const
 LayeredNoteEdits PianoRollComponent::noteEdits()
 {
     return {*sequence, undoHistory, recordingEditor};
+}
+
+NoteRelocations PianoRollComponent::applyMoves(const std::vector<NoteEdit>& edits, const juce::String& transactionName)
+{
+    const auto before = selectedNotes;
+    const auto relocations = noteEdits().apply(edits, transactionName);
+
+    const auto movedNote = relocations.after(selectedNote);
+    std::set<NoteRef> movedNotes;
+    std::vector<ClipId> landed;
+    for (const auto& ref : before)
+    {
+        const auto now = relocations.after(ref);
+        movedNotes.insert(now);
+        if (!now.isRecorded())
+            landed.push_back(now.clip);
+    }
+    if (const ClipId clip = ClipPlacement::activeAfter(activeClip, landed); clip != activeClip && onActiveClipRequested)
+        onActiveClipRequested(clip);
+
+    // Set after the switch, which drops the references from before the edit.
+    const auto inOtherClip = [this](const NoteRef& ref) { return !ref.isRecorded() && ref.clip != activeClip; };
+    std::erase_if(movedNotes, inOtherClip);
+    selectedNotes = std::move(movedNotes);
+    selectedNote = inOtherClip(movedNote) ? NoteRef{} : movedNote;
+    if (selectedNotes != before)
+    {
+        repaint();
+        if (onNoteSelectionChanged)
+            onNoteSelectionChanged(selectedNotes);
+    }
+    return relocations;
 }
 
 void PianoRollComponent::addNotesToActiveTrack(const std::vector<MidiNote>& notes, const juce::String& transactionName)

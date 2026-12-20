@@ -1,6 +1,7 @@
 #include "model/clip/MidiClip.h"
 #include "session/LayeredNoteEdits.h"
 #include "support/MidiNoteTestHelpers.h"
+#include "support/NoteRefStringMaker.h"
 #include "support/OnlyClip.h"
 #include "support/TrackContentTestHelpers.h"
 #include "undo/event/MultiNoteModifyAction.h"
@@ -131,4 +132,22 @@ TEST_CASE("recorded edits are dropped without an editor", "[edit][layered-edits]
 
     CHECK(notesOf(seq.getTrack(0)) == std::vector<MidiNote>{{60, 100, 0, 480}});
     CHECK_FALSE(history.canUndo());
+}
+
+TEST_CASE("apply tells where the notes went", "[edit][layered-edits]")
+{
+    MidiSequence seq;
+    seq.addTrack(trackWith({{60, 100, 0, 480}, {62, 100, 480, 480}}));
+    const auto a = onlyClip(seq.getTrack(0)).getId();
+    const auto b = seq.addClip(0, MidiClip{3840, 1920, 0, {}});
+    UndoHistory history;
+    LayeredNoteEdits edits(seq, history, nullptr);
+
+    const auto unchanged = edits.apply({{{0, a, 0}, {.startTick = 0}}}, "Move Note");
+    CHECK(unchanged.after({0, a, 0}) == NoteRef{0, a, 0});
+    CHECK(unchanged.after({0, a, 1}) == NoteRef{0, a, 1});
+
+    const auto moved = edits.apply({{{0, a, 0}, {.startTick = 4000}}}, "Move Note");
+    CHECK(moved.after({0, a, 0}) == NoteRef{0, b, 0});
+    CHECK(moved.after({0, a, 1}) == NoteRef{0, a, 0});
 }

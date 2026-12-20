@@ -49,6 +49,7 @@ add_library(CalliopeEdit STATIC
     src/edit/event/NoteLegato.cpp
     src/edit/event/NoteLengthEdit.cpp
     src/edit/event/NoteQuantize.cpp
+    src/edit/event/NoteRelocations.cpp
     src/edit/event/NoteTranspose.cpp
     src/edit/event/NoteVelocityEdit.cpp
     src/edit/harmony/ChordTrackEdits.cpp

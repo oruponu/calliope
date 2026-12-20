@@ -18,7 +18,7 @@ LayeredNoteEdits::LayeredNoteEdits(MidiSequence& sequenceRef, UndoHistory& histo
 {
 }
 
-void LayeredNoteEdits::apply(const std::vector<NoteEdit>& edits, const juce::String& transactionName)
+NoteRelocations LayeredNoteEdits::apply(const std::vector<NoteEdit>& edits, const juce::String& transactionName)
 {
     std::vector<NoteModification> modifications;
     std::vector<RecordedNoteEdit> recorded;
@@ -36,13 +36,18 @@ void LayeredNoteEdits::apply(const std::vector<NoteEdit>& edits, const juce::Str
             modifications.push_back({edit.ref.clip, edit.ref.noteIndex, after});
     }
 
+    NoteRelocations relocations;
     if (!modifications.empty())
     {
         history.beginNewTransaction(transactionName);
-        history.perform(new MultiNoteModifyAction(&sequence, std::move(modifications)));
+        auto* action = new MultiNoteModifyAction(&sequence, std::move(modifications));
+        // A failed perform deletes the action.
+        if (history.perform(action))
+            relocations = action->getRelocations();
     }
     if (!recorded.empty() && editor != nullptr)
         editor->editRecordedNotes(recorded);
+    return relocations;
 }
 
 void LayeredNoteEdits::remove(const std::set<NoteRef>& refs, const juce::String& transactionName)

@@ -80,6 +80,7 @@ target_sources(CalliopeTests PRIVATE
     edit/event/NoteLegatoTests.cpp
     edit/event/NoteLengthEditTests.cpp
     edit/event/NoteQuantizeTests.cpp
+    edit/event/NoteRelocationsTests.cpp
     edit/event/NoteShiftTests.cpp
     edit/event/NoteStartResizeTests.cpp
     edit/event/NoteTransposeTests.cpp

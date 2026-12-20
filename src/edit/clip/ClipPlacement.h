@@ -20,4 +20,13 @@ struct NewClip
 // order), else a new clip over the bars the note or point covers. An existing clip grows to cover it by itself.
 std::variant<ClipId, NewClip> place(const std::vector<MidiClip>& clips, ClipId active, int startTick, int endTick,
                                     const TimelineMap& timeline);
+
+// Where a note or point of the clip source goes once moved to startTick: as place with source as the active clip, but
+// source itself, which then grows, instead of a new clip.
+std::variant<ClipId, NewClip> placeMoved(const std::vector<MidiClip>& clips, ClipId source, int startTick, int endTick,
+                                         const TimelineMap& timeline);
+
+// The active clip after an edit put notes or points in the landed clips, listed in time order: the one clip they all
+// went in, the first of them when no clip was active, else still active.
+ClipId activeAfter(ClipId active, const std::vector<ClipId>& landed);
 } // namespace ClipPlacement

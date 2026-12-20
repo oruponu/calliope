@@ -22,6 +22,12 @@ std::variant<ClipId, ClipPlacement::NewClip> place(const MidiSequence& seq, Clip
     return ClipPlacement::place(seq.getTrack(0).getClips(), active, startTick, endTick, seq.getTimeline());
 }
 
+std::variant<ClipId, ClipPlacement::NewClip> placeMoved(const MidiSequence& seq, ClipId source, int startTick,
+                                                        int endTick)
+{
+    return ClipPlacement::placeMoved(seq.getTrack(0).getClips(), source, startTick, endTick, seq.getTimeline());
+}
+
 bool isNewClip(const std::variant<ClipId, ClipPlacement::NewClip>& result, int start, int length)
 {
     const auto* clip = std::get_if<ClipPlacement::NewClip>(&result);
@@ -99,4 +105,30 @@ TEST_CASE("A point makes a one-bar clip", "[edit][clip-placement]")
     MidiSequence seq;
     clipsOn(seq, {});
     CHECK(isNewClip(place(seq, ClipId{}, 3840, 3840), 3840, 1920));
+}
+
+TEST_CASE("A moved note far from every clip stays with its clip", "[edit][clip-placement]")
+{
+    MidiSequence seq;
+    const auto ids = clipsOn(seq, {{0, 1920}});
+    CHECK(isClip(placeMoved(seq, ids[0], 7680, 8160), ids[0]));
+}
+
+TEST_CASE("A moved note goes to the clip holding its new start", "[edit][clip-placement]")
+{
+    MidiSequence seq;
+    const auto ids = clipsOn(seq, {{0, 1920}, {3840, 1920}});
+    CHECK(isClip(placeMoved(seq, ids[0], 4000, 4480), ids[1]));
+}
+
+TEST_CASE("The clip every note landed in becomes active", "[edit][clip-placement]")
+{
+    constexpr ClipId a{1};
+    constexpr ClipId b{2};
+    constexpr ClipId c{3};
+    CHECK(ClipPlacement::activeAfter(a, {b, b}) == b);
+    CHECK(ClipPlacement::activeAfter(a, {a, b}) == a);
+    CHECK(ClipPlacement::activeAfter(a, {b, c}) == a);
+    CHECK(ClipPlacement::activeAfter(a, {}) == a);
+    CHECK(ClipPlacement::activeAfter(ClipId{}, {b, c}) == b);
 }

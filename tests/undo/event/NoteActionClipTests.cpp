@@ -1,4 +1,5 @@
 #include "edit/event/NoteRef.h"
+#include "support/NoteRefStringMaker.h"
 #include "support/OnlyClip.h"
 #include "support/TrackContentTestHelpers.h"
 #include "undo/event/ClipAddAction.h"
@@ -7,7 +8,16 @@
 #include "undo/event/NoteAddAction.h"
 #include "undo/event/NoteModifyAction.h"
 #include <catch2/catch_test_macros.hpp>
+#include <utility>
 #include <vector>
+
+namespace
+{
+ClipId addClip(MidiSequence& seq, int start, int length, std::vector<MidiNote> notes = {})
+{
+    return seq.addClip(0, MidiClip{start, length, 0, {std::move(notes), {}}});
+}
+} // namespace
 
 TEST_CASE("A note undo action still finds its note after the track is removed and restored", "[undo][clip]")
 {
@@ -109,4 +119,76 @@ TEST_CASE("A clip add comes back with the same id on redo", "[undo][clip]")
     REQUIRE(seq.locate(id).has_value());
     note.perform();
     CHECK(seq.getClip(id).getContent().notes.size() == 1);
+}
+
+TEST_CASE("A note moved into another clip leaves its own", "[undo][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = addClip(seq, 0, 1920, {{60, 100, 0, 100}, {62, 100, 480, 100}});
+    const auto b = addClip(seq, 3840, 1920);
+    MultiNoteModifyAction move(&seq, {{a, 0, {60, 100, 4000, 100}}});
+    REQUIRE(move.perform());
+    CHECK(seq.getClip(a).getContent().notes == std::vector<MidiNote>{{62, 100, 480, 100}});
+    CHECK(seq.getClip(a).getStart() == 0);
+    CHECK(seq.getClip(a).getLength() == 1920);
+    CHECK(seq.getClip(b).getContent().notes == std::vector<MidiNote>{{60, 100, 160, 100}});
+    CHECK(move.getRelocations().after({0, a, 0}) == NoteRef{0, b, 0});
+    CHECK(move.getRelocations().after({0, a, 1}) == NoteRef{0, a, 0});
+}
+
+TEST_CASE("Undoing and redoing a move between clips puts both clips back whole", "[undo][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = addClip(seq, 0, 1920, {{60, 100, 0, 100}, {62, 100, 480, 100}});
+    const auto b = addClip(seq, 3840, 1920);
+    const auto beforeA = seq.getClip(a);
+    const auto beforeB = seq.getClip(b);
+    MultiNoteModifyAction move(&seq, {{a, 0, {60, 100, 4000, 100}}});
+    REQUIRE(move.perform());
+    const auto afterA = seq.getClip(a);
+    const auto afterB = seq.getClip(b);
+
+    REQUIRE(move.undo());
+    CHECK(seq.getClip(a) == beforeA);
+    CHECK(seq.getClip(b) == beforeB);
+    REQUIRE(move.perform());
+    CHECK(seq.getClip(a) == afterA);
+    CHECK(seq.getClip(b) == afterB);
+}
+
+TEST_CASE("Moved notes are placed in time order, so one growth carries the next", "[undo][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = addClip(seq, 0, 1920, {{60, 100, 0, 100}, {62, 100, 480, 100}});
+    const auto b = addClip(seq, 5760, 1920);
+    MultiNoteModifyAction move(&seq, {{a, 0, {60, 100, 3900, 100}}, {a, 1, {62, 100, 2000, 100}}});
+    REQUIRE(move.perform());
+    CHECK(seq.getClip(a).getContent().notes.size() == 2);
+    CHECK(seq.getClip(a).getEnd() == 5760);
+    CHECK(seq.getClip(b).getContent().notes.empty());
+}
+
+TEST_CASE("A change that keeps a note's start keeps its clip", "[undo][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = addClip(seq, 0, 1920, {{60, 100, 960, 100}});
+    const auto b = addClip(seq, 1920, 1920);
+    MultiNoteModifyAction lengthen(&seq, {{a, 0, {60, 100, 960, 1500}}});
+    REQUIRE(lengthen.perform());
+    CHECK(seq.getClip(a).getContent().notes == std::vector<MidiNote>{{60, 100, 960, 1500}});
+    CHECK(seq.getClip(b).getContent().notes.empty());
+}
+
+TEST_CASE("Editing a note of a clip that is gone does nothing", "[undo][clip]")
+{
+    MidiSequence seq;
+    seq.addTrack();
+    const auto a = addClip(seq, 0, 1920, {{60, 100, 0, 100}});
+    MultiNoteModifyAction move(&seq, {{a, 0, {60, 100, 480, 100}}});
+    seq.removeClip(a);
+    CHECK_FALSE(move.perform());
 }

@@ -2,6 +2,7 @@
 
 #include "edit/event/NoteEdit.h"
 #include "edit/event/NoteRef.h"
+#include "edit/event/NoteRelocations.h"
 #include "engine/recording/RecordingLayer.h"
 #include "engine/recording/RecordingLayerEditor.h"
 #include "model/MidiSequence.h"
@@ -64,8 +65,8 @@ public:
     std::function<void()> onZoomChanged;
     std::function<void(const juce::MouseEvent&, const juce::MouseWheelDetails&)> onRulerWheel;
     std::function<void(const juce::MouseEvent&, int deltaY)> onRulerDrag;
-    // Called when a note of another clip on the active track is clicked, or when added notes go in a clip other than
-    // the active one.
+    // Called when a note of another clip on the active track is clicked, or when added or moved notes make another clip
+    // active (see ClipPlacement::activeAfter).
     std::function<void(ClipId)> onActiveClipRequested;
 
     void setSelectedTracks(int activeIndex, const std::set<int>& selectedIndices);
@@ -165,6 +166,8 @@ private:
     EditableNotes editableNotes() const;
     MidiNote noteAt(const NoteRef& ref) const;
     LayeredNoteEdits noteEdits();
+    // Applies edits that may move notes to other clips, and keeps the selected ones that end up in the active clip.
+    NoteRelocations applyMoves(const std::vector<NoteEdit>& edits, const juce::String& transactionName);
     // The notes are in song ticks; the added notes become the selection.
     void addNotesToActiveTrack(const std::vector<MidiNote>& notes, const juce::String& transactionName);
     MidiNote displayedNote(const NoteRef& ref) const;
