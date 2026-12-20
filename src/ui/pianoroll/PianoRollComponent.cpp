@@ -8,9 +8,10 @@
 #include "ui/pianoroll/GridLineColours.h"
 #include "ui/pianoroll/NoteMenuSelection.h"
 #include "ui/theme/TrackColours.h"
-#include "undo/event/MultiNoteAddAction.h"
 #include "undo/event/NoteAddAction.h"
+#include "undo/event/PlaceNotesAction.h"
 #include "undo/event/PlacedEdit.h"
+#include "undo/event/PlacedNote.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -1571,17 +1572,20 @@ void PianoRollComponent::addNotesToActiveTrack(const std::vector<MidiNote>& note
     if (notes.empty() || activeTrackIndex < 0 || activeTrackIndex >= sequence->getNumTracks())
         return;
 
-    // All the notes go in the clip the first of them would go in.
-    const auto first = std::ranges::min(notes, {}, &MidiNote::startTick);
-    const ClipId clipId = beginPlacedEdit(undoHistory, *sequence, activeTrackIndex, activeClip, first.startTick,
-                                          first.endTick(), transactionName);
-    auto* action = new MultiNoteAddAction(sequence, clipId, notes);
-    undoHistory.perform(action);
-    if (clipId != activeClip && onActiveClipRequested)
-        onActiveClipRequested(clipId);
-    const int start = action->getAddedStartIndex();
-    for (int i = 0; i < action->getAddedCount(); ++i)
-        selectedNotes.insert({activeTrackIndex, clipId, start + i});
+    const ClipId activeBefore = activeClip;
+    undoHistory.beginNewTransaction(transactionName);
+    auto* action = new PlaceNotesAction(sequence, sequence->getTrack(activeTrackIndex).getId(), activeBefore, notes);
+    // A failed perform deletes the action.
+    if (!undoHistory.perform(action))
+        return;
+    const auto placed = action->getPlaced();
+    const auto landed = placed | std::views::transform(&PlacedNote::clip) | std::ranges::to<std::vector>();
+    if (const ClipId clip = ClipPlacement::activeAfter(activeBefore, landed);
+        clip != activeClip && onActiveClipRequested)
+        onActiveClipRequested(clip);
+    for (const auto& note : placed)
+        if (note.clip == activeClip)
+            selectedNotes.insert({activeTrackIndex, note.clip, note.noteIndex});
 }
 
 MidiNote PianoRollComponent::displayedNote(const NoteRef& ref) const

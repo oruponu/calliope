@@ -168,7 +168,7 @@ private:
     LayeredNoteEdits noteEdits();
     // Applies edits that may move notes to other clips, and keeps the selected ones that end up in the active clip.
     NoteRelocations applyMoves(const std::vector<NoteEdit>& edits, const juce::String& transactionName);
-    // The notes are in song ticks; the added notes become the selection.
+    // The notes are in song ticks; those that go in the active clip become the selection.
     void addNotesToActiveTrack(const std::vector<MidiNote>& notes, const juce::String& transactionName);
     MidiNote displayedNote(const NoteRef& ref) const;
     MidiNote displayedNote(const NoteRef& ref, MidiNote note) const;
